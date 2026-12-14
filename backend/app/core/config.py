@@ -70,15 +70,16 @@ class Settings(BaseSettings):
     # Grievance Retention
     GRIEVANCE_RETENTION_DAYS: int = 365
 
-    # Email & OTP Settings
+    # Email & OTP Settings (Default to local Mailpit for dev; override in production)
     EMAIL_FROM: str = "noreply@wardwise.gov.np"
     EMAIL_FROM_NAME: str = "WardWise 2.0"
     RESEND_API_KEY: str = ""
-    SMTP_HOST: str = ""
-    SMTP_PORT: int = 587
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 1025
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
-    SMTP_TLS: bool = True
+    SMTP_TLS: bool = False
+    DEV_EMAIL_CAPTURE: bool = False
     OTP_EXPIRE_MINUTES: int = 10
     OTP_COOLDOWN_SECONDS: int = 60
     OTP_MAX_ATTEMPTS: int = 5

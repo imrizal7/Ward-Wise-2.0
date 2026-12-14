@@ -22,12 +22,12 @@ class UserBase(BaseModel):
 class UserRegister(BaseModel):
     email: EmailStr
     username: str = Field(..., min_length=3, max_length=50)
-    password: str = Field(..., min_length=6, max_length=100)
+    password: str = Field(..., min_length=8, max_length=100)
     full_name: str = Field(..., min_length=2, max_length=100)
-    ward_number: Optional[int] = None
-    municipality: Optional[str] = None
-    district: Optional[str] = None
-    province: Optional[str] = None
+    ward_number: Optional[int] = Field(None, ge=1, le=35)
+    municipality: Optional[str] = Field(None, min_length=1, max_length=100)
+    district: Optional[str] = Field(None, min_length=1, max_length=100)
+    province: Optional[str] = Field(None, min_length=1, max_length=100)
     language_preference: Optional[Literal["en", "ne"]] = None
 
 
@@ -74,6 +74,12 @@ class UserResponse(UserBase):
     language_preference: str = "en"
     created_at: datetime
     updated_at: datetime
+
+
+class RegistrationResponse(BaseModel):
+    message: str
+    email: str
+    user: UserResponse
 
 
 class Token(BaseModel):

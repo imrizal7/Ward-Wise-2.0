@@ -1,6 +1,8 @@
 import pytest
 from httpx import AsyncClient
+from unittest.mock import patch
 
+from backend.app.core.security import create_access_token, create_refresh_token
 from backend.app.services.email_service import email_service
 
 
@@ -14,43 +16,103 @@ async def test_health_check(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_register_and_login_flow(client: AsyncClient):
+async def test_register_creates_unverified_account_without_tokens(client: AsyncClient):
+    email_service.clear_outbox()
     register_payload = {
         "email": "sarita@wardwise.np",
         "username": "sarita_thapa",
         "password": "SecurePassword123!",
         "full_name": "Sarita Thapa",
-        "ward_number": 3,
+        "province": "Bagmati Province",
+        "district": "Kavrepalanchok",
         "municipality": "Dhulikhel",
+        "ward_number": 3,
     }
-    # 1. Register
+
+    # 1. Register - must NOT return usable access or refresh tokens
     reg_res = await client.post("/api/v1/auth/register", json=register_payload)
     assert reg_res.status_code == 201
     reg_data = reg_res.json()
-    assert "access_token" in reg_data
+    assert "access_token" not in reg_data
+    assert "refresh_token" not in reg_data
     assert reg_data["user"]["email"] == "sarita@wardwise.np"
     assert reg_data["user"]["role"] == "citizen"
+    assert reg_data["user"]["is_verified"] is False
 
     # 2. Duplicate registration conflict
     dup_res = await client.post("/api/v1/auth/register", json=register_payload)
     assert dup_res.status_code == 409
     assert "already exists" in dup_res.json()["detail"]
 
-    # 3. Login with email
+    # 3. Login attempt BEFORE OTP verification must be rejected with 403 Forbidden
     login_res = await client.post(
         "/api/v1/auth/login",
         json={"email_or_username": "sarita@wardwise.np", "password": "SecurePassword123!"},
     )
-    assert login_res.status_code == 200
-    token = login_res.json()["access_token"]
+    assert login_res.status_code == 403
+    assert "Email verification required" in login_res.json()["detail"]
 
-    # 4. Access /auth/me
-    headers = {"Authorization": f"Bearer {token}"}
+    # 4. Verify OTP using code delivered to test sink
+    outbox = email_service.get_outbox()
+    assert len(outbox) >= 1
+    otp_msg = [e for e in outbox if e["to"] == "sarita@wardwise.np"][-1]
+    otp_code = otp_msg["otp"]
+    assert len(otp_code) == 8
+
+    verify_res = await client.post(
+        "/api/v1/auth/verify-otp",
+        json={"email": "sarita@wardwise.np", "otp": otp_code, "purpose": "registration"},
+    )
+    assert verify_res.status_code == 200
+    verify_data = verify_res.json()
+    assert verify_data["user"]["is_verified"] is True
+    assert "access_token" in verify_data
+
+    # 5. Login AFTER verification must succeed with 200
+    post_verify_login = await client.post(
+        "/api/v1/auth/login",
+        json={"email_or_username": "sarita@wardwise.np", "password": "SecurePassword123!"},
+    )
+    assert post_verify_login.status_code == 200
+    auth_token = post_verify_login.json()["access_token"]
+
+    # 6. Access protected /auth/me
+    headers = {"Authorization": f"Bearer {auth_token}"}
     me_res = await client.get("/api/v1/auth/me", headers=headers)
     assert me_res.status_code == 200
     me_data = me_res.json()
     assert me_data["username"] == "sarita_thapa"
     assert me_data["full_name"] == "Sarita Thapa"
+    assert me_data["is_verified"] is True
+
+
+@pytest.mark.asyncio
+async def test_unverified_token_blocked_by_auth_dependency(client: AsyncClient):
+    """Ensure manual token generation for an unverified account is rejected at protected endpoints."""
+    user_payload = {
+        "email": "unverified@wardwise.np",
+        "username": "unverified_user",
+        "password": "Password1234!",
+        "full_name": "Unverified User",
+        "province": "Bagmati Province",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
+        "ward_number": 1,
+    }
+    reg_res = await client.post("/api/v1/auth/register", json=user_payload)
+    assert reg_res.status_code == 201
+    user_id = reg_res.json()["user"]["id"]
+
+    # Manually synthesize an access token for the unverified user
+    synthetic_token = create_access_token(
+        subject=user_id,
+        additional_claims={"role": "citizen", "username": "unverified_user", "tv": 1},
+    )
+
+    # Calling protected endpoint must fail with 403 Forbidden
+    res = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {synthetic_token}"})
+    assert res.status_code == 403
+    assert "Email verification required" in res.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -76,19 +138,21 @@ async def test_otp_verification_and_resend_flow(client: AsyncClient):
         "username": "bikash_rai",
         "password": "Password1234!",
         "full_name": "Bikash Rai",
-        "ward_number": 4,
+        "province": "Bagmati Province",
+        "district": "Kavrepalanchok",
         "municipality": "Dhulikhel",
+        "ward_number": 4,
     }
     # 1. Register citizen
     reg_res = await client.post("/api/v1/auth/register", json=user_payload)
     assert reg_res.status_code == 201
     assert reg_res.json()["user"]["is_verified"] is False
 
-    # Check dev outbox for registration OTP
+    # Check test sink for registration OTP
     outbox = email_service.get_outbox()
     assert len(outbox) >= 1
     otp_email = [e for e in outbox if e["to"] == "bikash@wardwise.np"][-1]
-    otp_code = otp_email["metadata"]["otp"]
+    otp_code = otp_email["otp"]
     assert len(otp_code) == 8
     assert otp_code.isdigit()
 
@@ -120,37 +184,98 @@ async def test_otp_verification_and_resend_flow(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+async def test_otp_attempt_limits_and_reuse_prevention(client: AsyncClient):
+    email_service.clear_outbox()
+    user_payload = {
+        "email": "attempt_limit@wardwise.np",
+        "username": "attempt_user",
+        "password": "Password1234!",
+        "full_name": "Attempt User",
+        "ward_number": 2,
+    }
+    await client.post("/api/v1/auth/register", json=user_payload)
+    otp_code = email_service.get_outbox()[-1]["otp"]
+
+    # Exhaust attempts with bad codes
+    for i in range(5):
+        bad_res = await client.post(
+            "/api/v1/auth/verify-otp",
+            json={"email": "attempt_limit@wardwise.np", "otp": f"9999999{i}", "purpose": "registration"},
+        )
+        assert bad_res.status_code == 400
+
+    # 6th attempt with valid code should now be blocked due to max attempts
+    locked_res = await client.post(
+        "/api/v1/auth/verify-otp",
+        json={"email": "attempt_limit@wardwise.np", "otp": otp_code, "purpose": "registration"},
+    )
+    assert locked_res.status_code == 400
+    assert "Maximum verification attempts exceeded" in locked_res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_otp_cannot_be_reused(client: AsyncClient):
+    email_service.clear_outbox()
+    user_payload = {
+        "email": "reuse_test@wardwise.np",
+        "username": "reuse_user",
+        "password": "Password1234!",
+        "full_name": "Reuse User",
+        "ward_number": 1,
+    }
+    await client.post("/api/v1/auth/register", json=user_payload)
+    otp_code = email_service.get_outbox()[-1]["otp"]
+
+    # First verification succeeds
+    res1 = await client.post(
+        "/api/v1/auth/verify-otp",
+        json={"email": "reuse_test@wardwise.np", "otp": otp_code, "purpose": "registration"},
+    )
+    assert res1.status_code == 200
+
+    # Second verification with same code fails
+    res2 = await client.post(
+        "/api/v1/auth/verify-otp",
+        json={"email": "reuse_test@wardwise.np", "otp": otp_code, "purpose": "registration"},
+    )
+    assert res2.status_code == 400
+    assert "No active verification code found" in res2.json()["detail"]
+
+
+@pytest.mark.asyncio
 async def test_forgot_and_reset_password_with_otp(client: AsyncClient):
     email_service.clear_outbox()
     user_payload = {
-        "email": "bikash@wardwise.np",
-        "username": "bikash_rai",
+        "email": "reset_test@wardwise.np",
+        "username": "reset_user",
         "password": "Password1234!",
-        "full_name": "Bikash Rai",
+        "full_name": "Reset User",
         "ward_number": 4,
         "municipality": "Dhulikhel",
     }
-    # Register user first
+    # Register and verify user first
     await client.post("/api/v1/auth/register", json=user_payload)
+    otp = email_service.get_outbox()[-1]["otp"]
+    await client.post("/api/v1/auth/verify-otp", json={"email": "reset_test@wardwise.np", "otp": otp})
     email_service.clear_outbox()
 
     # 1. Request password reset
     req_res = await client.post(
         "/api/v1/auth/forgot-password",
-        json={"email": "bikash@wardwise.np"},
+        json={"email": "reset_test@wardwise.np"},
     )
     assert req_res.status_code == 200
 
     outbox = email_service.get_outbox()
-    reset_email = [e for e in outbox if e["to"] == "bikash@wardwise.np" and e["metadata"].get("type") == "password_reset_otp"][-1]
-    reset_code = reset_email["metadata"]["otp"]
+    reset_email = [e for e in outbox if e["to"] == "reset_test@wardwise.np" and e["type"] == "password_reset_otp"][-1]
+    reset_code = reset_email["otp"]
     assert len(reset_code) == 8
 
     # 2. Reset with bad code -> 400
     bad_reset = await client.post(
         "/api/v1/auth/reset-password",
         json={
-            "email": "bikash@wardwise.np",
+            "email": "reset_test@wardwise.np",
             "otp": "99999999",
             "new_password": "NewBrandPassword456!",
         },
@@ -161,7 +286,7 @@ async def test_forgot_and_reset_password_with_otp(client: AsyncClient):
     good_reset = await client.post(
         "/api/v1/auth/reset-password",
         json={
-            "email": "bikash@wardwise.np",
+            "email": "reset_test@wardwise.np",
             "otp": reset_code,
             "new_password": "NewBrandPassword456!",
         },
@@ -171,13 +296,28 @@ async def test_forgot_and_reset_password_with_otp(client: AsyncClient):
     # 4. Login with old password -> 401
     old_login = await client.post(
         "/api/v1/auth/login",
-        json={"email_or_username": "bikash@wardwise.np", "password": "Password1234!"},
+        json={"email_or_username": "reset_test@wardwise.np", "password": "Password1234!"},
     )
     assert old_login.status_code == 401
 
     # 5. Login with new password -> 200
     new_login = await client.post(
         "/api/v1/auth/login",
-        json={"email_or_username": "bikash@wardwise.np", "password": "NewBrandPassword456!"},
+        json={"email_or_username": "reset_test@wardwise.np", "password": "NewBrandPassword456!"},
     )
     assert new_login.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_email_delivery_failure_handling(client: AsyncClient):
+    """Ensure registration safely fails with 503 when email delivery fails."""
+    user_payload = {
+        "email": "fail_email@wardwise.np",
+        "username": "fail_email_user",
+        "password": "Password1234!",
+        "full_name": "Delivery Fail User",
+    }
+    with patch.object(email_service, "send_registration_otp", return_value=False):
+        res = await client.post("/api/v1/auth/register", json=user_payload)
+        assert res.status_code == 503
+        assert "unable to dispatch verification email" in res.json()["detail"].lower()

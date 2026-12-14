@@ -10,6 +10,7 @@ import type {
   AuthUser,
   LoginCredentials,
   RegisterCredentials,
+  RegistrationResponse,
   VerifyOtpPayload,
 } from '@/types/auth';
 import { AuthContext } from './auth-context';
@@ -87,15 +88,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(
-    async (credentials: RegisterCredentials): Promise<AuthUser> => {
+    async (credentials: RegisterCredentials): Promise<RegistrationResponse> => {
       setIsLoading(true);
       setError(null);
       try {
         const response = await authService.register(credentials);
-        if (response.user.is_verified) {
-          setUser(response.user);
-        }
-        return response.user;
+        return response;
       } catch (err) {
         clearStoredAccessToken();
         setUser(null);

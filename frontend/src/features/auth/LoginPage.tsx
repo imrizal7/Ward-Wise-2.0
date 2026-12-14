@@ -16,6 +16,16 @@ interface LocationState {
 
 type AuthMode = 'login' | 'register' | 'verify_otp' | 'forgot_password' | 'reset_password';
 
+const NEPAL_PROVINCES = [
+  'Koshi',
+  'Madhesh',
+  'Bagmati',
+  'Gandaki',
+  'Lumbini',
+  'Karnali',
+  'Sudurpashchim',
+] as const;
+
 export function LoginPage() {
   const { login, register, verifyOtp, error, clearError, isLoading, isAuthenticated, user, logout } = useAuth();
   const navigate = useNavigate();
@@ -35,8 +45,11 @@ export function LoginPage() {
   const [regEmail, setRegEmail] = useState('');
   const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regMunicipality, setRegMunicipality] = useState('Dhulikhel');
-  const [regWardNumber, setRegWardNumber] = useState('4');
+  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+  const [regProvince, setRegProvince] = useState('');
+  const [regDistrict, setRegDistrict] = useState('');
+  const [regMunicipality, setRegMunicipality] = useState('');
+  const [regWardNumber, setRegWardNumber] = useState('');
 
   // OTP Verification state
   const [otpEmail, setOtpEmail] = useState('');
@@ -84,14 +97,6 @@ export function LoginPage() {
     });
   };
 
-  // Quick fill helper for review/demo evaluation
-  const fillPersona = (identifier: string, pass: string) => {
-    setEmailOrUsername(identifier);
-    setPassword(pass);
-    setFormError(null);
-    clearError();
-  };
-
   // 1. Handle Login
   const handleLoginSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -123,25 +128,58 @@ export function LoginPage() {
     setSuccessMessage(null);
     clearError();
 
-    if (!regFullName.trim() || !regEmail.trim() || !regUsername.trim() || !regPassword) {
-      setFormError('Please complete all required fields.');
+    const fullName = regFullName.trim();
+    const email = regEmail.trim().toLowerCase();
+    const username = regUsername.trim().toLowerCase();
+    const password = regPassword;
+    const confirmPassword = regConfirmPassword;
+    const province = regProvince.trim();
+    const district = regDistrict.trim();
+    const municipality = regMunicipality.trim();
+    const wardStr = regWardNumber.trim();
+
+    if (
+      !fullName ||
+      !email ||
+      !username ||
+      !password ||
+      !confirmPassword ||
+      !province ||
+      !district ||
+      !municipality ||
+      !wardStr
+    ) {
+      setFormError('All fields are required. Please fill in all information.');
       return;
     }
 
-    if (regPassword.length < 8) {
+    if (password.length < 8) {
       setFormError('Password must be at least 8 characters long.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setFormError('Passwords do not match.');
+      return;
+    }
+
+    const wardNum = parseInt(wardStr, 10);
+    if (isNaN(wardNum) || wardNum < 1 || wardNum > 35) {
+      setFormError('Ward number must be between 1 and 35.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       const regPayload = {
-        full_name: regFullName.trim(),
-        email: regEmail.trim().toLowerCase(),
-        username: regUsername.trim().toLowerCase(),
-        password: regPassword,
-        municipality: regMunicipality.trim() || undefined,
-        ward_number: regWardNumber ? parseInt(regWardNumber, 10) : undefined,
+        full_name: fullName,
+        email,
+        username,
+        password,
+        province,
+        district,
+        municipality,
+        ward_number: wardNum,
       };
 
       if (register) {
@@ -150,10 +188,10 @@ export function LoginPage() {
         await authService.register(regPayload);
       }
 
-      setOtpEmail(regEmail.trim().toLowerCase());
+      setOtpEmail(email);
       setCooldownSeconds(60);
       setSuccessMessage(
-        `Account created! An 8-digit verification code has been dispatched to ${regEmail.trim()}. Check your inbox or the dev outbox console.`
+        `Account created! An 8-digit verification code has been dispatched to ${email}. Check your inbox.`
       );
       setMode('verify_otp');
     } catch (err: unknown) {
@@ -439,36 +477,6 @@ export function LoginPage() {
               </Button>
             </form>
 
-            {/* Quick Demo Switcher */}
-            <div className="mt-6 pt-5 border-t border-[#E5E0D0]">
-              <p className="text-xs font-medium text-[#4A5D55] mb-2 text-center">
-                Demo Quick-Fill:
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => fillPersona('ramesh@example.com', 'Password123!')}
-                  className="rounded border border-[#E5E0D0] bg-[#FCFAF2] px-2 py-1.5 text-xs font-medium text-[#1E3D33] hover:bg-[#EFEAD8] transition-colors"
-                >
-                  Citizen
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillPersona('ward4@dhulikhel.gov.np', 'WardPass123!')}
-                  className="rounded border border-[#E5E0D0] bg-[#FCFAF2] px-2 py-1.5 text-xs font-medium text-[#1E3D33] hover:bg-[#EFEAD8] transition-colors"
-                >
-                  Ward Officer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fillPersona('admin@wardwise.gov.np', 'AdminPass123!')}
-                  className="rounded border border-[#E5E0D0] bg-[#FCFAF2] px-2 py-1.5 text-xs font-medium text-[#1E3D33] hover:bg-[#EFEAD8] transition-colors"
-                >
-                  Admin
-                </button>
-              </div>
-            </div>
-
             <div className="mt-5 text-center text-sm text-[#4A5D55]">
               Don&apos;t have an account?{' '}
               <button
@@ -525,26 +533,68 @@ export function LoginPage() {
               required
             />
 
+            <Input
+              id="reg-confirm-password"
+              label="Confirm Password"
+              type="password"
+              value={regConfirmPassword}
+              onChange={(e) => setRegConfirmPassword(e.target.value)}
+              placeholder="Re-enter your password"
+              required
+            />
+
+            <div className="space-y-1">
+              <label htmlFor="reg-province" className="block text-xs font-semibold text-[#1E3D33] uppercase tracking-wider">
+                Province
+              </label>
+              <select
+                id="reg-province"
+                value={regProvince}
+                onChange={(e) => setRegProvince(e.target.value)}
+                className="w-full rounded-md border border-[#D5CEBA] bg-[#FCFAF2] px-3 py-2 text-sm text-[#1E3D33] focus:border-[#1E3D33] focus:outline-none focus:ring-1 focus:ring-[#1E3D33]"
+                required
+              >
+                <option value="">Select Province</option>
+                {NEPAL_PROVINCES.map((prov) => (
+                  <option key={prov} value={prov}>
+                    {prov}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
+              <Input
+                id="reg-district"
+                label="District"
+                type="text"
+                value={regDistrict}
+                onChange={(e) => setRegDistrict(e.target.value)}
+                placeholder="e.g. Kavrepalanchok"
+                required
+              />
               <Input
                 id="reg-municipality"
                 label="Municipality"
                 type="text"
                 value={regMunicipality}
                 onChange={(e) => setRegMunicipality(e.target.value)}
-                placeholder="Dhulikhel"
-              />
-              <Input
-                id="reg-ward"
-                label="Ward Number"
-                type="number"
-                min="1"
-                max="35"
-                value={regWardNumber}
-                onChange={(e) => setRegWardNumber(e.target.value)}
-                placeholder="4"
+                placeholder="e.g. Dhulikhel"
+                required
               />
             </div>
+
+            <Input
+              id="reg-ward"
+              label="Ward Number (1-35)"
+              type="number"
+              min="1"
+              max="35"
+              value={regWardNumber}
+              onChange={(e) => setRegWardNumber(e.target.value)}
+              placeholder="e.g. 4"
+              required
+            />
 
             <Button
               type="submit"

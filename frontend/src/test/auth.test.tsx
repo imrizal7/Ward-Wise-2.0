@@ -350,13 +350,18 @@ describe('Frontend Authentication & Admin Route Protection', () => {
     fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Bikash Rai' } });
     fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'bikash@wardwise.np' } });
     fireEvent.change(screen.getByLabelText(/^username/i), { target: { value: 'bikash_rai' } });
-    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'Password123!' } });
+    fireEvent.change(screen.getByLabelText(/^password \(min 8 characters\)/i), { target: { value: 'Password123!' } });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Password123!' } });
+    fireEvent.change(screen.getByLabelText(/province/i), { target: { value: 'Bagmati' } });
+    fireEvent.change(screen.getByLabelText(/district/i), { target: { value: 'Kavrepalanchok' } });
+    fireEvent.change(screen.getByLabelText(/municipality/i), { target: { value: 'Dhulikhel' } });
+    fireEvent.change(screen.getByLabelText(/ward number/i), { target: { value: '4' } });
 
     // Mock register response
     mockNextAuthResponse(
       jsonResponse({
-        access_token: 'temp-token',
-        token_type: 'bearer',
+        message: 'Registration successful. An 8-digit verification code has been sent to your email. Please verify your email to activate your account.',
+        email: 'bikash@wardwise.np',
         user: makeUser({
           id: 'user-bikash',
           email: 'bikash@wardwise.np',

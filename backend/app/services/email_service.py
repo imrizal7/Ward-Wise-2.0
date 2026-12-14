@@ -15,63 +15,54 @@ logger = logging.getLogger("wardwise.email")
 
 
 class EmailService:
-    """Enterprise email delivery service with Dev Outbox, Resend API, and SMTP support."""
+    """Secure email delivery service supporting Mailpit (local dev SMTP), Cloud SMTP, and Resend API.
+    
+    Security Guarantee:
+    - Never prints plaintext OTPs to console.
+    - Never logs email bodies or metadata containing OTPs.
+    - Never persists plaintext OTPs in production logs or audit files.
+    - Fails safely when production provider is not configured or delivery fails.
+    """
 
     def __init__(self) -> None:
-        self.outbox: List[Dict[str, Any]] = []
-        self._dev_storage_file = Path(__file__).resolve().parent.parent / "storage" / "dev_emails.jsonl"
-        self._ensure_storage_dir()
-
-    def _ensure_storage_dir(self) -> None:
-        try:
-            self._dev_storage_file.parent.mkdir(parents=True, exist_ok=True)
-        except Exception as e:
-            logger.warning(f"Could not create email storage directory: {e}")
+        # In-memory test sink for isolated automated test suites (never persisted or printed)
+        self._test_outbox: List[Dict[str, Any]] = []
+        self._dev_storage_file = (
+            Path(__file__).resolve().parent.parent / "storage" / "dev_emails.jsonl"
+        )
 
     def clear_outbox(self) -> None:
-        """Clear memory outbox (useful in tests)."""
-        self.outbox.clear()
+        """Clear in-memory test queue (for automated test isolation)."""
+        self._test_outbox.clear()
 
     def get_outbox(self) -> List[Dict[str, Any]]:
-        return list(self.outbox)
+        """Retrieve in-memory test queue for automated test assertions."""
+        return list(self._test_outbox)
 
-    def _record_to_dev_outbox(
+    def _record_audit_event(
         self,
         to_email: str,
         subject: str,
-        body_text: str,
-        body_html: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
-        record = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "from": f"{settings.EMAIL_FROM_NAME} <{settings.EMAIL_FROM}>",
-            "to": to_email,
-            "subject": subject,
-            "body_text": body_text,
-            "body_html": body_html,
-            "metadata": metadata or {},
-        }
-        self.outbox.append(record)
+        email_type: str,
+        status: str,
+    ) -> None:
+        """Persist a sanitized, non-sensitive audit event only if DEV_EMAIL_CAPTURE is enabled in dev."""
+        if not settings.DEV_EMAIL_CAPTURE or settings.ENVIRONMENT == "production":
+            return
 
-        # Log prominently for developer visibility
-        logger.info(
-            f"[DEV_EMAIL_OUTBOX] To: {to_email} | Subject: '{subject}' | Meta: {metadata}"
-        )
-        print(f"\n==================== [DEV EMAIL OUTBOX] ====================")
-        print(f"TO:      {to_email}")
-        print(f"SUBJECT: {subject}")
-        print(f"BODY:\n{body_text.strip()}")
-        print(f"===========================================================\n")
-
-        # Persist to local jsonl file
         try:
+            self._dev_storage_file.parent.mkdir(parents=True, exist_ok=True)
+            audit_entry = {
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "to": to_email,
+                "subject": subject,
+                "type": email_type,
+                "status": status,
+            }
             with open(self._dev_storage_file, "a", encoding="utf-8") as f:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+                f.write(json.dumps(audit_entry, ensure_ascii=False) + "\n")
         except Exception as e:
-            logger.warning(f"Could not persist email to dev outbox file: {e}")
-
-        return record
+            logger.warning(f"Could not record dev email audit event: {e}")
 
     async def _send_via_resend(
         self,
@@ -92,12 +83,16 @@ class EmailService:
             "text": body_text,
             "html": body_html or f"<pre>{body_text}</pre>",
         }
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            if resp.status_code in (200, 201):
-                logger.info(f"Email sent via Resend to {to_email}")
-                return True
-            logger.error(f"Resend email delivery failed [{resp.status_code}]: {resp.text}")
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(url, json=payload, headers=headers)
+                if resp.status_code in (200, 201):
+                    logger.info(f"Email delivered via Resend to {to_email}")
+                    return True
+                logger.error(f"Resend delivery failed with HTTP {resp.status_code}")
+                return False
+        except Exception as e:
+            logger.error(f"Resend delivery connection error: {e}")
             return False
 
     def _send_via_smtp_sync(
@@ -123,10 +118,10 @@ class EmailService:
                 if settings.SMTP_USER and settings.SMTP_PASSWORD:
                     server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
                 server.send_message(msg)
-            logger.info(f"Email sent via SMTP to {to_email}")
+            logger.info(f"Email delivered via SMTP ({settings.SMTP_HOST}:{settings.SMTP_PORT}) to {to_email}")
             return True
         except Exception as e:
-            logger.error(f"SMTP email delivery failed to {to_email}: {e}")
+            logger.error(f"SMTP delivery failed to {settings.SMTP_HOST}:{settings.SMTP_PORT}: {e}")
             return False
 
     async def send_email(
@@ -135,34 +130,54 @@ class EmailService:
         subject: str,
         body_text: str,
         body_html: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        email_type: str = "general",
+        test_otp: Optional[str] = None,
     ) -> bool:
-        """Deliver email via Resend, SMTP, or Dev Outbox."""
-        # Always record in memory/dev outbox for audit and test verification
-        self._record_to_dev_outbox(to_email, subject, body_text, body_html, metadata)
+        """Deliver email through configured provider (Resend or SMTP/Mailpit).
+        
+        Never prints OTP or body to console or production logs.
+        """
+        # Record in test sink for automated testing frameworks (in-memory only)
+        if test_otp or settings.ENVIRONMENT == "test":
+            self._test_outbox.append({
+                "to": to_email,
+                "subject": subject,
+                "type": email_type,
+                "otp": test_otp,
+            })
 
-        # In production or if configured, attempt actual network delivery
+        delivered = False
+
+        # 1. Resend API delivery (if configured)
         if settings.RESEND_API_KEY:
-            try:
-                return await self._send_via_resend(to_email, subject, body_text, body_html)
-            except Exception as e:
-                logger.error(f"Error during Resend delivery: {e}")
+            delivered = await self._send_via_resend(to_email, subject, body_text, body_html)
+            if delivered:
+                self._record_audit_event(to_email, subject, email_type, "delivered_resend")
+                return True
 
+        # 2. SMTP delivery (supports local Mailpit on localhost:1025 or cloud SMTP)
         if settings.SMTP_HOST:
-            try:
-                return await asyncio.to_thread(
-                    self._send_via_smtp_sync, to_email, subject, body_text, body_html
-                )
-            except Exception as e:
-                logger.error(f"Error during SMTP delivery: {e}")
+            delivered = await asyncio.to_thread(
+                self._send_via_smtp_sync, to_email, subject, body_text, body_html
+            )
+            if delivered:
+                self._record_audit_event(to_email, subject, email_type, "delivered_smtp")
+                return True
 
-        # If running in local dev / test environment without live credentials, dev outbox is considered successful
-        return True
+        # 3. Test environment fallback when no real SMTP or Resend server is running during pytest
+        if not delivered and settings.ENVIRONMENT == "test":
+            logger.debug(f"[TEST_MODE] Email captured in test sink for recipient {to_email}")
+            return True
+
+        # In production or standard runtime, fail safely if no provider accepted the email
+        self._record_audit_event(to_email, subject, email_type, "failed")
+        logger.error(f"Email delivery could not be completed for {to_email}. No available provider accepted the message.")
+        return False
 
     async def send_registration_otp(
         self, to_email: str, full_name: str, otp: str
     ) -> bool:
-        subject = f"{otp} is your WardWise Verification Code"
+        subject = "WardWise 2.0 — Email Verification Code"
         body_text = (
             f"Namaste {full_name},\n\n"
             f"Welcome to WardWise 2.0 — Nepal's Civic Governance & Community Platform.\n\n"
@@ -192,13 +207,14 @@ class EmailService:
             subject=subject,
             body_text=body_text,
             body_html=body_html,
-            metadata={"type": "registration_otp", "otp": otp},
+            email_type="registration_otp",
+            test_otp=otp,
         )
 
     async def send_password_reset_otp(
         self, to_email: str, full_name: str, otp: str
     ) -> bool:
-        subject = f"{otp} is your WardWise Password Reset Code"
+        subject = "WardWise 2.0 — Password Reset Code"
         body_text = (
             f"Namaste {full_name},\n\n"
             f"We received a request to reset your WardWise 2.0 account password.\n\n"
@@ -227,7 +243,8 @@ class EmailService:
             subject=subject,
             body_text=body_text,
             body_html=body_html,
-            metadata={"type": "password_reset_otp", "otp": otp},
+            email_type="password_reset_otp",
+            test_otp=otp,
         )
 
     async def send_welcome_email(self, to_email: str, full_name: str) -> bool:
@@ -244,7 +261,7 @@ class EmailService:
             to_email=to_email,
             subject=subject,
             body_text=body_text,
-            metadata={"type": "welcome"},
+            email_type="welcome",
         )
 
 

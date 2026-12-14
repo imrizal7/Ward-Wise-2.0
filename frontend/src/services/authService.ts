@@ -4,6 +4,7 @@ import type {
   ForgotPasswordPayload,
   LoginCredentials,
   RegisterCredentials,
+  RegistrationResponse,
   ResendOtpPayload,
   ResetPasswordWithOtpPayload,
   VerifyOtpPayload,
@@ -30,15 +31,12 @@ export const authService = {
     return apiClient.get<AuthUser>('/auth/me');
   },
 
-  async register(credentials: RegisterCredentials): Promise<AuthTokenResponse> {
-    const response = await apiClient.post<AuthTokenResponse>(
+  async register(credentials: RegisterCredentials): Promise<RegistrationResponse> {
+    const response = await apiClient.post<RegistrationResponse>(
       '/auth/register',
       credentials,
       { skipAuth: true },
     );
-    if (response.user?.is_verified && response.access_token) {
-      setStoredAccessToken(response.access_token);
-    }
     return response;
   },
 

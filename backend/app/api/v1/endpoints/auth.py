@@ -27,6 +27,7 @@ from backend.app.schemas.user import (
     PasswordResetConfirm,
     PasswordResetRequest,
     RefreshTokenRequest,
+    RegistrationResponse,
     ResetPasswordWithOtpRequest,
     Token,
     TokenPair,
@@ -97,12 +98,12 @@ async def _revoke_all_user_refresh_tokens(
 
 @router.post(
     "/register",
-    response_model=Token,
+    response_model=RegistrationResponse,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(rate_limit())],
 )
 async def register(user_in: UserRegister, db: AsyncSession = Depends(get_db)):
-    """Register a new user, dispatch 8-digit OTP, and return initial token."""
+    """Register an unverified citizen account, dispatch 8-digit OTP, and prompt verification."""
     user = await user_service.create_user(db, user_in)
 
     # Generate and store 8-digit OTP
@@ -121,20 +122,22 @@ async def register(user_in: UserRegister, db: AsyncSession = Depends(get_db)):
     await db.commit()
 
     # Send registration OTP via email service
+    delivered = False
     try:
-        await email_service.send_registration_otp(user.email, user.full_name, otp)
+        delivered = await email_service.send_registration_otp(user.email, user.full_name, otp)
     except Exception as e:
         logger.error(f"Failed to dispatch registration OTP email: {e}")
 
-    access_token = create_access_token(
-        subject=user.id,
-        additional_claims=_access_claims(user),
-    )
-    refresh_token = await _issue_refresh_token(db, user)
-    return Token(
-        access_token=access_token,
-        refresh_token=refresh_token,
-        token_type="bearer",
+    if not delivered:
+        logger.error(f"Email delivery failed for new registration: {user.email}")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Registration recorded, but unable to dispatch verification email. Please use the resend code option or verify your mail setup.",
+        )
+
+    return RegistrationResponse(
+        message="Registration successful. An 8-digit verification code has been sent to your email. Please verify your email to activate your account.",
+        email=user.email,
         user=user,
     )
 
@@ -289,10 +292,17 @@ async def resend_otp(
     db.add(new_record)
     await db.commit()
 
+    delivered = False
     if purpose == "password_reset":
-        await email_service.send_password_reset_otp(user.email, user.full_name, new_otp)
+        delivered = await email_service.send_password_reset_otp(user.email, user.full_name, new_otp)
     else:
-        await email_service.send_registration_otp(user.email, user.full_name, new_otp)
+        delivered = await email_service.send_registration_otp(user.email, user.full_name, new_otp)
+
+    if not delivered:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to dispatch verification email. Please check your email configuration.",
+        )
 
     return OtpResponse(
         message="A new 8-digit verification code has been sent to your email.",
@@ -443,6 +453,11 @@ async def login(credentials: UserLogin, db: AsyncSession = Depends(get_db)):
     user = await user_service.authenticate(
         db, credentials.email_or_username, credentials.password
     )
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email verification required. Please verify your email with the 8-digit code sent to you.",
+        )
     access_token = create_access_token(
         subject=user.id,
         additional_claims=_access_claims(user),
@@ -512,6 +527,11 @@ async def refresh_tokens(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account is suspended",
+        )
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Email verification required",
         )
 
     access_token = create_access_token(

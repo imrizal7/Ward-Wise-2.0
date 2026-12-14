@@ -28,6 +28,7 @@ class UserService:
             district=user_in.district,
             province=user_in.province,
             role=UserRole.CITIZEN,
+            is_verified=False,
         )
         db.add(db_user)
         await db.commit()

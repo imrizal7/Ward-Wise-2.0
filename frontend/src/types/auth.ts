@@ -43,10 +43,16 @@ export interface RegisterCredentials {
   username: string;
   password: string;
   full_name: string;
-  ward_number?: number;
-  municipality?: string;
-  district?: string;
-  province?: string;
+  ward_number: number;
+  municipality: string;
+  district: string;
+  province: string;
+}
+
+export interface RegistrationResponse {
+  message: string;
+  email: string;
+  user: AuthUser;
 }
 
 export interface VerifyOtpPayload {
@@ -85,7 +91,7 @@ export interface AuthState {
 
 export interface AuthContextValue extends AuthState {
   login: (credentials: LoginCredentials) => Promise<AuthUser>;
-  register?: (credentials: RegisterCredentials) => Promise<AuthUser>;
+  register?: (credentials: RegisterCredentials) => Promise<RegistrationResponse>;
   verifyOtp?: (payload: VerifyOtpPayload) => Promise<AuthUser>;
   logout: () => void;
   refreshUser: () => Promise<AuthUser | null>;
