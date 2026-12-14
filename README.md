@@ -443,7 +443,7 @@ WardWise 2.0 was engineered with dedication for Nepal's digital governance trans
 | **Sakshyam Timsina** | [@sakshyam-hola](https://github.com/sakshyam-hola) | AI Integration & Gemini Multimodal Engineering, Notice OCR Pipeline, Hello Sarkar Grievance System, Original Project Conception |
 
 ### 🏛️ Original Project Heritage
-Built upon the foundational civic vision of the original [WardWise repository](https://github.com/sakshyam-hola/WardWise-).
+Built as an updated version of the original [WardWise repository](https://github.com/sakshyam-hola/WardWise-).
 
 ---
 
