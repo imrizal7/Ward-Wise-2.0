@@ -191,6 +191,9 @@ async def test_otp_attempt_limits_and_reuse_prevention(client: AsyncClient):
         "username": "attempt_user",
         "password": "Password1234!",
         "full_name": "Attempt User",
+        "province": "Bagmati Province",
+        "district": "Kavrepalanchok",
+        "municipality": "Dhulikhel",
         "ward_number": 2,
     }
     await client.post("/api/v1/auth/register", json=user_payload)
@@ -221,6 +224,9 @@ async def test_otp_cannot_be_reused(client: AsyncClient):
         "username": "reuse_user",
         "password": "Password1234!",
         "full_name": "Reuse User",
+        "province": "Bagmati Province",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
         "ward_number": 1,
     }
     await client.post("/api/v1/auth/register", json=user_payload)
@@ -239,7 +245,7 @@ async def test_otp_cannot_be_reused(client: AsyncClient):
         json={"email": "reuse_test@wardwise.np", "otp": otp_code, "purpose": "registration"},
     )
     assert res2.status_code == 400
-    assert "No active verification code found" in res2.json()["detail"]
+    assert "already verified" in res2.json()["detail"].lower()
 
 
 @pytest.mark.asyncio
@@ -250,8 +256,10 @@ async def test_forgot_and_reset_password_with_otp(client: AsyncClient):
         "username": "reset_user",
         "password": "Password1234!",
         "full_name": "Reset User",
-        "ward_number": 4,
+        "province": "Bagmati Province",
+        "district": "Kavrepalanchok",
         "municipality": "Dhulikhel",
+        "ward_number": 4,
     }
     # Register and verify user first
     await client.post("/api/v1/auth/register", json=user_payload)
@@ -293,6 +301,11 @@ async def test_forgot_and_reset_password_with_otp(client: AsyncClient):
     )
     assert good_reset.status_code == 200
 
+    # Check confirmation email was dispatched
+    confirm_emails = [e for e in email_service.get_outbox() if e["type"] == "password_reset_confirmation"]
+    assert len(confirm_emails) == 1
+    assert confirm_emails[0]["to"] == "reset_test@wardwise.np"
+
     # 4. Login with old password -> 401
     old_login = await client.post(
         "/api/v1/auth/login",
@@ -316,8 +329,156 @@ async def test_email_delivery_failure_handling(client: AsyncClient):
         "username": "fail_email_user",
         "password": "Password1234!",
         "full_name": "Delivery Fail User",
+        "province": "Bagmati Province",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
+        "ward_number": 1,
     }
     with patch.object(email_service, "send_registration_otp", return_value=False):
         res = await client.post("/api/v1/auth/register", json=user_payload)
         assert res.status_code == 503
         assert "unable to dispatch verification email" in res.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_strict_eight_digit_otp_format_validation(client: AsyncClient):
+    """Ensure verify-otp and reset-password strictly reject anything that isn't exactly 8 ASCII digits."""
+    # Invalid formats: 6-digit, 7-digit, 9-digit, non-numeric
+    invalid_otps = ["123456", "1234567", "123456789", "abcdefgh", "1234 567", "1234-567"]
+    for bad_otp in invalid_otps:
+        v_res = await client.post(
+            "/api/v1/auth/verify-otp",
+            json={"email": "sarita@wardwise.np", "otp": bad_otp, "purpose": "registration"},
+        )
+        assert v_res.status_code == 422, f"Expected 422 for OTP '{bad_otp}', got {v_res.status_code}"
+
+        r_res = await client.post(
+            "/api/v1/auth/reset-password",
+            json={"email": "sarita@wardwise.np", "otp": bad_otp, "new_password": "NewPassword123!"},
+        )
+        assert r_res.status_code == 422, f"Expected 422 for OTP '{bad_otp}', got {r_res.status_code}"
+
+
+@pytest.mark.asyncio
+async def test_strict_otp_purpose_separation(client: AsyncClient):
+    """Ensure registration OTP cannot reset passwords, and password_reset OTP cannot verify accounts."""
+    email_service.clear_outbox()
+    user_payload = {
+        "email": "purpose_separation@wardwise.np",
+        "username": "purpose_user",
+        "password": "Password1234!",
+        "full_name": "Purpose User",
+        "province": "Bagmati Province",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
+        "ward_number": 5,
+    }
+    # 1. Register: generates a registration OTP
+    await client.post("/api/v1/auth/register", json=user_payload)
+    reg_otp = email_service.get_outbox()[-1]["otp"]
+
+    # Try to use registration OTP on reset-password -> must fail 400
+    bad_reset = await client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "email": "purpose_separation@wardwise.np",
+            "otp": reg_otp,
+            "new_password": "HackedPassword123!",
+        },
+    )
+    assert bad_reset.status_code == 400
+
+    # 2. Verify account properly
+    await client.post(
+        "/api/v1/auth/verify-otp",
+        json={"email": "purpose_separation@wardwise.np", "otp": reg_otp, "purpose": "registration"},
+    )
+
+    # 3. Request password reset: generates a password_reset OTP
+    email_service.clear_outbox()
+    await client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "purpose_separation@wardwise.np"},
+    )
+    reset_otp = email_service.get_outbox()[-1]["otp"]
+
+    # Try to use password_reset OTP on verify-otp -> must fail (account is already verified)
+    bad_verify = await client.post(
+        "/api/v1/auth/verify-otp",
+        json={"email": "purpose_separation@wardwise.np", "otp": reset_otp, "purpose": "registration"},
+    )
+    assert bad_verify.status_code == 400
+    assert "already verified" in bad_verify.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_unverified_account_cannot_reset_password(client: AsyncClient):
+    """Ensure unverified accounts cannot receive password reset OTPs or bypass email verification."""
+    email_service.clear_outbox()
+    user_payload = {
+        "email": "unverified_reset@wardwise.np",
+        "username": "unverified_reset_user",
+        "password": "Password1234!",
+        "full_name": "Unverified Reset User",
+        "province": "Koshi",
+        "district": "Morang",
+        "municipality": "Biratnagar",
+        "ward_number": 3,
+    }
+    await client.post("/api/v1/auth/register", json=user_payload)
+    email_service.clear_outbox()
+
+    # Request password reset for unverified account -> generic 200, but NO email sent
+    req_res = await client.post(
+        "/api/v1/auth/forgot-password",
+        json={"email": "unverified_reset@wardwise.np"},
+    )
+    assert req_res.status_code == 200
+    # Outbox must remain empty
+    outbox = [e for e in email_service.get_outbox() if e["to"] == "unverified_reset@wardwise.np"]
+    assert len(outbox) == 0
+
+
+@pytest.mark.asyncio
+async def test_registration_validation_rules(client: AsyncClient):
+    """Ensure backend validates required demographic fields and ward number 1-35."""
+    # Missing province
+    bad_payload1 = {
+        "email": "bad1@wardwise.np",
+        "username": "bad_user1",
+        "password": "Password1234!",
+        "full_name": "Bad User",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
+        "ward_number": 5,
+    }
+    res1 = await client.post("/api/v1/auth/register", json=bad_payload1)
+    assert res1.status_code == 422
+
+    # Ward number too high (36 > 35)
+    bad_payload2 = {
+        "email": "bad2@wardwise.np",
+        "username": "bad_user2",
+        "password": "Password1234!",
+        "full_name": "Bad User",
+        "province": "Bagmati",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
+        "ward_number": 36,
+    }
+    res2 = await client.post("/api/v1/auth/register", json=bad_payload2)
+    assert res2.status_code == 422
+
+    # Ward number 0 (< 1)
+    bad_payload3 = {
+        "email": "bad3@wardwise.np",
+        "username": "bad_user3",
+        "password": "Password1234!",
+        "full_name": "Bad User",
+        "province": "Bagmati",
+        "district": "Kathmandu",
+        "municipality": "Kathmandu",
+        "ward_number": 0,
+    }
+    res3 = await client.post("/api/v1/auth/register", json=bad_payload3)
+    assert res3.status_code == 422

@@ -161,7 +161,13 @@ async def verify_otp(
             detail="Account with this email does not exist",
         )
 
-    purpose = payload.purpose or "registration"
+    if user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Account is already verified. Please sign in.",
+        )
+
+    purpose = "registration"
     res = await db.execute(
         select(EmailVerificationOTP)
         .where(
@@ -246,6 +252,21 @@ async def resend_otp(
         )
 
     purpose = payload.purpose or "registration"
+    if purpose not in ("registration", "password_reset"):
+        raise HTTPException(status_code=400, detail="Invalid OTP purpose")
+
+    if purpose == "registration" and user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Account is already verified. Please sign in.",
+        )
+
+    if purpose == "password_reset" and (not user.is_active or not user.is_verified):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password reset is only available for active, verified accounts",
+        )
+
     now = _utc_now()
 
     # Check for cooldown on the latest sent OTP
@@ -325,7 +346,7 @@ async def forgot_password(
     user_res = await db.execute(select(User).where(User.email == email_norm))
     user = user_res.scalar_one_or_none()
 
-    if user is not None and user.is_active:
+    if user is not None and user.is_active and user.is_verified:
         now = _utc_now()
         # Cooldown check
         res = await db.execute(
@@ -392,7 +413,7 @@ async def reset_password_with_otp(
     email_norm = payload.email.strip().lower()
     user_res = await db.execute(select(User).where(User.email == email_norm))
     user = user_res.scalar_one_or_none()
-    if not user or not user.is_active:
+    if not user or not user.is_active or not user.is_verified:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid email or verification code",
@@ -443,6 +464,12 @@ async def reset_password_with_otp(
     otp_record.used_at = now
     await _revoke_all_user_refresh_tokens(db, user.id, now)
     await db.commit()
+
+    # Send password reset confirmation email
+    try:
+        await email_service.send_password_reset_confirmation(user.email, user.full_name)
+    except Exception as e:
+        logger.warning(f"Failed to dispatch password reset confirmation email: {e}")
 
     return MessageResponse(message="Password has been reset successfully. You may now sign in.")
 
@@ -589,7 +616,7 @@ async def request_password_reset(
     email_norm = payload.email.strip().lower()
     result = await db.execute(select(User).where(User.email == email_norm))
     user = result.scalar_one_or_none()
-    if user is not None and user.is_active:
+    if user is not None and user.is_active and user.is_verified:
         raw_token = generate_reset_token()
         db.add(
             PasswordResetToken(

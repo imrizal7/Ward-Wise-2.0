@@ -214,8 +214,8 @@ export function LoginPage() {
       return;
     }
 
-    if (trimmedOtp.length < 6) {
-      setFormError('Verification code must be 8 digits.');
+    if (!/^[0-9]{8}$/.test(trimmedOtp)) {
+      setFormError('Verification code must be exactly 8 numeric digits.');
       return;
     }
 
@@ -292,6 +292,11 @@ export function LoginPage() {
 
     if (!resetEmail.trim() || !resetOtp.trim() || !resetNewPassword) {
       setFormError('Please enter your email, the 8-digit verification code, and your new password.');
+      return;
+    }
+
+    if (!/^[0-9]{8}$/.test(resetOtp.trim())) {
+      setFormError('Verification code must be exactly 8 numeric digits.');
       return;
     }
 

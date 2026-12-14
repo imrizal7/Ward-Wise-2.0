@@ -71,9 +71,11 @@ class Settings(BaseSettings):
     GRIEVANCE_RETENTION_DAYS: int = 365
 
     # Email & OTP Settings (Default to local Mailpit for dev; override in production)
-    EMAIL_FROM: str = "noreply@wardwise.gov.np"
-    EMAIL_FROM_NAME: str = "WardWise 2.0"
+    EMAIL_PROVIDER: str = "resend"  # "resend", "smtp", "mailpit"
+    EMAIL_API_KEY: str = ""
     RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = "onboarding@resend.dev"
+    EMAIL_FROM_NAME: str = "WardWise"
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 1025
     SMTP_USER: str = ""
@@ -83,6 +85,10 @@ class Settings(BaseSettings):
     OTP_EXPIRE_MINUTES: int = 10
     OTP_COOLDOWN_SECONDS: int = 60
     OTP_MAX_ATTEMPTS: int = 5
+
+    @property
+    def resend_key(self) -> str:
+        return (self.EMAIL_API_KEY or self.RESEND_API_KEY or "").strip()
 
     @classmethod
     def settings_customise_sources(

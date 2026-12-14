@@ -24,11 +24,11 @@ class UserRegister(BaseModel):
     username: str = Field(..., min_length=3, max_length=50)
     password: str = Field(..., min_length=8, max_length=100)
     full_name: str = Field(..., min_length=2, max_length=100)
-    ward_number: Optional[int] = Field(None, ge=1, le=35)
-    municipality: Optional[str] = Field(None, min_length=1, max_length=100)
-    district: Optional[str] = Field(None, min_length=1, max_length=100)
-    province: Optional[str] = Field(None, min_length=1, max_length=100)
-    language_preference: Optional[Literal["en", "ne"]] = None
+    ward_number: int = Field(..., ge=1, le=35)
+    municipality: str = Field(..., min_length=1, max_length=100)
+    district: str = Field(..., min_length=1, max_length=100)
+    province: str = Field(..., min_length=1, max_length=100)
+    language_preference: Optional[Literal["en", "ne"]] = "en"
 
 
 
@@ -108,7 +108,7 @@ class PasswordResetConfirm(BaseModel):
 
 class VerifyOtpRequest(BaseModel):
     email: EmailStr
-    otp: str = Field(..., min_length=6, max_length=10)
+    otp: str = Field(..., pattern=r"^[0-9]{8}$", description="8-digit numeric ASCII OTP")
     purpose: Optional[str] = "registration"
 
 
@@ -123,7 +123,7 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordWithOtpRequest(BaseModel):
     email: EmailStr
-    otp: str = Field(..., min_length=6, max_length=10)
+    otp: str = Field(..., pattern=r"^[0-9]{8}$", description="8-digit numeric ASCII OTP")
     new_password: str = Field(..., min_length=8, max_length=100)
 
 

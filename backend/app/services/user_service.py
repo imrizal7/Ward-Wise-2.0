@@ -9,24 +9,27 @@ from backend.app.schemas.user import UserRegister, UserUpdate
 
 class UserService:
     async def create_user(self, db: AsyncSession, user_in: UserRegister) -> User:
+        norm_email = user_in.email.strip().lower()
+        norm_username = user_in.username.strip()
+
         # Check if email or username already exists
         existing = await db.execute(
             select(User).where(
-                or_(User.email == user_in.email, User.username == user_in.username)
+                or_(User.email == norm_email, User.username == norm_username)
             )
         )
         if existing.scalar_one_or_none():
             raise ConflictException("A user with this email or username already exists")
 
         db_user = User(
-            email=user_in.email,
-            username=user_in.username,
+            email=norm_email,
+            username=norm_username,
             hashed_password=get_password_hash(user_in.password),
-            full_name=user_in.full_name,
+            full_name=user_in.full_name.strip(),
             ward_number=user_in.ward_number,
-            municipality=user_in.municipality,
-            district=user_in.district,
-            province=user_in.province,
+            municipality=user_in.municipality.strip(),
+            district=user_in.district.strip(),
+            province=user_in.province.strip(),
             role=UserRole.CITIZEN,
             is_verified=False,
         )
@@ -38,11 +41,13 @@ class UserService:
     async def authenticate(
         self, db: AsyncSession, email_or_username: str, password: str
     ) -> User:
+        cleaned_id = email_or_username.strip()
+        cleaned_email = cleaned_id.lower()
         result = await db.execute(
             select(User).where(
                 or_(
-                    User.email == email_or_username,
-                    User.username == email_or_username,
+                    User.email == cleaned_email,
+                    User.username == cleaned_id,
                 )
             )
         )

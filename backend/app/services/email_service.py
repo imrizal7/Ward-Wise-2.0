@@ -71,13 +71,19 @@ class EmailService:
         body_text: str,
         body_html: Optional[str] = None,
     ) -> bool:
+        api_key = settings.resend_key
+        if not api_key:
+            logger.warning("Resend delivery skipped: No RESEND_API_KEY / EMAIL_API_KEY configured.")
+            return False
+
         url = "https://api.resend.com/emails"
         headers = {
-            "Authorization": f"Bearer {settings.RESEND_API_KEY.strip()}",
+            "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
         }
+        from_address = f"{settings.EMAIL_FROM_NAME} <{settings.EMAIL_FROM}>"
         payload = {
-            "from": f"{settings.EMAIL_FROM_NAME} <{settings.EMAIL_FROM}>",
+            "from": from_address,
             "to": [to_email],
             "subject": subject,
             "text": body_text,
@@ -87,10 +93,18 @@ class EmailService:
             async with httpx.AsyncClient(timeout=10.0) as client:
                 resp = await client.post(url, json=payload, headers=headers)
                 if resp.status_code in (200, 201):
-                    logger.info(f"Email delivered via Resend to {to_email}")
+                    res_data = resp.json()
+                    res_id = res_data.get("id", "accepted")
+                    logger.info(f"Email successfully accepted by Resend API (id={res_id}) for {to_email}")
                     return True
-                logger.error(f"Resend delivery failed with HTTP {resp.status_code}")
-                return False
+                else:
+                    try:
+                        err_json = resp.json()
+                        err_msg = err_json.get("message", resp.text)
+                    except Exception:
+                        err_msg = resp.text
+                    logger.error(f"Resend delivery failed with HTTP {resp.status_code}: {err_msg}")
+                    return False
         except Exception as e:
             logger.error(f"Resend delivery connection error: {e}")
             return False
@@ -138,18 +152,18 @@ class EmailService:
         Never prints OTP or body to console or production logs.
         """
         # Record in test sink for automated testing frameworks (in-memory only)
-        if test_otp or settings.ENVIRONMENT == "test":
-            self._test_outbox.append({
-                "to": to_email,
-                "subject": subject,
-                "type": email_type,
-                "otp": test_otp,
-            })
+        self._test_outbox.append({
+            "to": to_email,
+            "subject": subject,
+            "type": email_type,
+            "otp": test_otp,
+        })
 
         delivered = False
+        provider = str(settings.EMAIL_PROVIDER).lower()
 
-        # 1. Resend API delivery (if configured)
-        if settings.RESEND_API_KEY:
+        # 1. Resend API delivery (if configured as provider or key present)
+        if provider == "resend" and settings.resend_key:
             delivered = await self._send_via_resend(to_email, subject, body_text, body_html)
             if delivered:
                 self._record_audit_event(to_email, subject, email_type, "delivered_resend")
@@ -254,14 +268,69 @@ class EmailService:
             f"Your WardWise account is now verified and active.\n"
             f"You can now file community grievances, view official ward announcements, "
             f"and engage with local civic initiatives in your municipality.\n\n"
+            f"Security Notice:\n"
+            f"WardWise officials will never ask you for your account password or verification codes.\n\n"
             f"Warm regards,\n"
-            f"The WardWise Team"
+            f"The WardWise Team\n"
+            f"Government of Nepal Civic Portal"
         )
+        body_html = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #E5E0D0; border-radius: 8px; background-color: #FCFAF2;">
+            <h2 style="color: #1E3D33; margin-top: 0;">WardWise 2.0</h2>
+            <p style="color: #4A5D55; font-size: 16px;">Namaste <strong>{full_name}</strong>,</p>
+            <p style="color: #4A5D55; font-size: 15px;">Congratulations! Your citizen account has been successfully verified.</p>
+            <div style="background-color: #EBF3EE; border-left: 4px solid #1E3D33; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
+                <p style="color: #1E3D33; font-weight: bold; margin: 0 0 6px 0;">What you can do now:</p>
+                <ul style="color: #4A5D55; font-size: 14px; margin: 0; padding-left: 20px;">
+                    <li>Report civic issues and track resolution progress with Hello Sarkar integration.</li>
+                    <li>Read official municipal notices and public tender announcements.</li>
+                    <li>Engage directly with ward officials and municipal leaders.</li>
+                </ul>
+            </div>
+            <p style="color: #718096; font-size: 13px;">Security note: WardWise will never contact you asking for your password or verification codes.</p>
+            <hr style="border: none; border-top: 1px solid #E5E0D0; margin: 24px 0;" />
+            <p style="color: #A0AEC0; font-size: 12px; margin-bottom: 0;">WardWise Civic Platform &middot; Nepal</p>
+        </div>
+        """
         return await self.send_email(
             to_email=to_email,
             subject=subject,
             body_text=body_text,
+            body_html=body_html,
             email_type="welcome",
+        )
+
+    async def send_password_reset_confirmation(self, to_email: str, full_name: str) -> bool:
+        subject = "WardWise 2.0 — Password Changed Successfully"
+        now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        body_text = (
+            f"Namaste {full_name},\n\n"
+            f"This is an official confirmation that your WardWise 2.0 account password was successfully updated on {now_str}.\n\n"
+            f"Security Alert:\n"
+            f"If you did NOT make this change, please contact your Ward Administrator or support immediately.\n\n"
+            f"Warm regards,\n"
+            f"The WardWise Team\n"
+            f"Government of Nepal Civic Portal"
+        )
+        body_html = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #E5E0D0; border-radius: 8px; background-color: #FCFAF2;">
+            <h2 style="color: #1E3D33; margin-top: 0;">WardWise 2.0</h2>
+            <p style="color: #4A5D55; font-size: 16px;">Namaste <strong>{full_name}</strong>,</p>
+            <div style="background-color: #FFF5F5; border-left: 4px solid #8C2424; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
+                <p style="color: #8C2424; font-weight: bold; margin: 0 0 6px 0;">Security Alert: Password Updated</p>
+                <p style="color: #4A5D55; font-size: 14px; margin: 0;">Your account password was successfully changed on <strong>{now_str}</strong>. All existing active sessions and refresh tokens have been revoked.</p>
+            </div>
+            <p style="color: #718096; font-size: 13px;">If you initiated this change, no further action is needed. If you did NOT change your password, please contact your Ward Administrator or support immediately.</p>
+            <hr style="border: none; border-top: 1px solid #E5E0D0; margin: 24px 0;" />
+            <p style="color: #A0AEC0; font-size: 12px; margin-bottom: 0;">WardWise Civic Platform &middot; Nepal</p>
+        </div>
+        """
+        return await self.send_email(
+            to_email=to_email,
+            subject=subject,
+            body_text=body_text,
+            body_html=body_html,
+            email_type="password_reset_confirmation",
         )
 
 
