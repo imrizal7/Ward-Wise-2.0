@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional
 
+import backend.app.models.registry  # noqa: F401
 from backend.app.core.events import event_bus
 from backend.app.core.exceptions import BadRequestException
 from backend.app.modules.notices.ocr_engine import OCRDocumentResult, OCREngine
@@ -17,7 +18,7 @@ from backend.app.services.storage_service import storage_policy_registry
 logger = logging.getLogger("wardwise.notices.jobs")
 
 MAX_OCR_PAGES = 25
-DEFAULT_OCR_TIMEOUT_SECONDS = 30.0
+DEFAULT_OCR_TIMEOUT_SECONDS = 180.0
 DEFAULT_OCR_CONCURRENCY = 4
 
 _ocr_semaphore = asyncio.Semaphore(DEFAULT_OCR_CONCURRENCY)
@@ -161,12 +162,13 @@ class NoticeOCRJobHandler:
 
 
 def get_default_ocr_engine() -> OCREngine:
-    """Return configured GeminiVisionEngine with GeminiAdapter (or FakeProvider if no API key)."""
+    """Return configured GeminiVisionEngine with GeminiAdapter (or FakeProvider if no API key or in unit tests)."""
     from backend.app.core.config import settings
     from backend.app.modules.notices.gemini_vision_engine import GeminiVisionEngine
 
+    is_testing = "PYTEST_CURRENT_TEST" in os.environ or getattr(settings, "TESTING", False)
     api_key = getattr(settings, "GEMINI_API_KEY", "")
-    if api_key:
+    if api_key and not is_testing:
         from backend.app.modules.ai.gemini_adapter import GeminiAdapter
         return GeminiVisionEngine(provider=GeminiAdapter(api_key=api_key))
     else:

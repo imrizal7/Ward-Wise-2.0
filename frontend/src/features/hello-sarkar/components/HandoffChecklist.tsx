@@ -1,11 +1,29 @@
 import React from 'react';
-import { ChecklistItem } from '../types';
 
-export interface HandoffChecklistProps {
-  items: ChecklistItem[];
-}
+export const HandoffChecklist: React.FC = () => {
+  const steps = [
+    {
+      title: '1. Citizen Submission',
+      desc: 'Fill out the grievance details with specific ward and optional photo proof.',
+      icon: 'edit_document',
+    },
+    {
+      title: '2. Ward Office Verification',
+      desc: 'Your designated Ward Official reviews details and begins field verification.',
+      icon: 'fact_check',
+    },
+    {
+      title: '3. Action & In-Progress Work',
+      desc: 'Municipal maintenance teams are mobilized to rectify the reported issue.',
+      icon: 'engineering',
+    },
+    {
+      title: '4. Resolution & Official Response',
+      desc: 'Ward administration updates the resolution note and notifies you in real time.',
+      icon: 'task_alt',
+    },
+  ];
 
-export const HandoffChecklist: React.FC<HandoffChecklistProps> = ({ items }) => {
   return (
     <section className="bg-light-surface-container border border-light-outline rounded shadow-sm p-lg flex flex-col gap-sm">
       <div className="flex items-center gap-sm">
@@ -14,43 +32,27 @@ export const HandoffChecklist: React.FC<HandoffChecklistProps> = ({ items }) => 
             account_balance
           </span>
         </span>
-        <h2 className="font-title text-title-md text-light-on-surface">Handoff Checklist</h2>
+        <h2 className="font-title text-title-md text-light-on-surface">Redressal Process</h2>
       </div>
 
-      <ul className="flex flex-col gap-xs pt-xs">
-        {items.map((item) => (
-          <li
-            key={item.id}
-            className={`flex items-center gap-xs font-body text-body-sm ${
-              item.isComplete ? 'text-light-on-surface' : 'text-light-on-surface-variant'
-            }`}
-          >
-            {item.isComplete ? (
-              <span
-                className="material-symbols-outlined text-[16px] text-light-primary"
-                aria-hidden="true"
-              >
-                check_circle
-              </span>
-            ) : item.isExternalLink ? (
-              <span
-                className="material-symbols-outlined text-[16px] text-light-on-surface-variant"
-                aria-hidden="true"
-              >
-                open_in_new
-              </span>
-            ) : (
-              <span
-                className="material-symbols-outlined text-[16px] text-light-on-surface-variant"
-                aria-hidden="true"
-              >
-                radio_button_unchecked
-              </span>
-            )}
-            <span>{item.label}</span>
-          </li>
+      <div className="flex flex-col gap-3 pt-2">
+        {steps.map((s, idx) => (
+          <div key={idx} className="flex items-start gap-2.5 text-xs text-light-on-surface">
+            <span className="material-symbols-outlined text-[18px] text-light-primary shrink-0 mt-0.5">
+              {s.icon}
+            </span>
+            <div>
+              <p className="font-semibold text-light-on-surface">{s.title}</p>
+              <p className="text-light-on-surface-variant text-[11px] leading-relaxed">{s.desc}</p>
+            </div>
+          </div>
         ))}
-      </ul>
+      </div>
+
+      <div className="mt-2 pt-3 border-t border-light-outline text-[11px] text-light-on-surface-variant">
+        <p className="font-semibold text-light-on-surface mb-0.5">Urgent Emergencies:</p>
+        <p>Call 100 (Police), 101 (Fire), or 102 (Ambulance) for immediate life safety emergencies.</p>
+      </div>
     </section>
   );
 };

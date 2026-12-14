@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ROUTES } from '@/app/routes';
+import { Card } from '@/components/common';
+import { apiClient, getStoredAccessToken } from '@/services/apiClient';
 import { GeminiContextHeader } from '../components/GeminiContextHeader';
 import { GeminiSourcePostPreview } from '../components/GeminiSourcePostPreview';
 import { GeminiSummaryCard } from '../components/GeminiSummaryCard';
@@ -19,22 +23,115 @@ export interface GeminiInsightsPageProps {
   onShare?: () => void;
 }
 
+interface BackendPostDetail {
+  id: string;
+  author?: { name?: string; avatarUrl?: string | null } | null;
+  community?: { name?: string } | null;
+  body?: string;
+  content?: string;
+  locationLabel?: string | null;
+  createdAtLabel?: string;
+  likeCount?: number;
+  commentCount?: number;
+  shareCount?: number;
+  media?: { url: string; alt?: string } | null;
+}
+
+interface BackendInsightResponse {
+  post_id: string;
+  summary: string;
+  key_points: string[];
+  claims_to_verify: string[];
+  ai_disclaimer: string;
+}
+
 export const GeminiInsightsPage: React.FC<GeminiInsightsPageProps> = ({
-  postId = 'post-araniko-401',
-  initialPost = mockSourcePost,
-  initialInsights = mockGeminiInsights,
+  postId,
+  initialPost,
+  initialInsights,
   onNavigateBack,
   onComment,
   onShare,
 }) => {
-  const [post, setPost] = useState<SourcePost>(initialPost);
-  const [insights] = useState<GeminiInsightsData>(initialInsights);
+  const isLive = Boolean(postId) && !initialPost && Boolean(getStoredAccessToken());
+  const [post, setPost] = useState<SourcePost>(initialPost ?? mockSourcePost);
+  const [insights, setInsights] = useState<GeminiInsightsData>(initialInsights ?? mockGeminiInsights);
+  const [loading, setLoading] = useState(isLive);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isLive || !postId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+
+    void Promise.all([
+      apiClient.get<BackendPostDetail>(`/posts/${encodeURIComponent(postId)}`),
+      apiClient.post<BackendInsightResponse>(`/ai/posts/${encodeURIComponent(postId)}/insights`),
+    ])
+      .then(([postData, insightData]) => {
+        if (cancelled) return;
+        setPost({
+          id: postData.id,
+          author: {
+            name: postData.author?.name ?? 'WardWise User',
+            avatarUrl: postData.author?.avatarUrl ?? '',
+            ward: '',
+            municipality: '',
+          },
+          communityName: postData.community?.name ?? 'WardWise',
+          timestamp: postData.createdAtLabel ?? 'Recent',
+          locationTag: postData.locationLabel ?? 'Nepal',
+          privacy: 'Public',
+          content: postData.content ?? postData.body ?? '',
+          mediaUrl: postData.media?.url,
+          mediaAlt: postData.media?.alt,
+          reactionCount: postData.likeCount ?? 0,
+          commentCount: postData.commentCount ?? 0,
+          shareCount: postData.shareCount ?? 0,
+        });
+        setInsights({
+          postId: insightData.post_id,
+          analysisStatus: 'AI Analysis Complete',
+          summary: insightData.summary || 'No summary returned.',
+          keyPoints: (insightData.key_points ?? []).map((kp, idx) => ({
+            label: `Point ${idx + 1}`,
+            value: kp,
+          })),
+          backgroundContext: postData.locationLabel
+            ? `Location context: ${postData.locationLabel}`
+            : 'Public civic post context',
+          claimsWorthVerifying: (insightData.claims_to_verify ?? []).join(' ') || 'None flagged.',
+          disclaimer: insightData.ai_disclaimer,
+          suggestedQuestions: [
+            'What are the key facts in this post?',
+            'Which local authority handles this?',
+          ],
+          mockAnswers: {},
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : 'Unable to analyze this post.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isLive, postId]);
 
   const handleLike = () => {
-    setPost((prev) => ({
-      ...prev,
-      reactionCount: prev.reactionCount + 1,
-    }));
+    setPost((prev) =>
+      prev
+        ? {
+            ...prev,
+            reactionCount: prev.reactionCount + 1,
+          }
+        : prev,
+    );
   };
 
   const handleDefaultBack = () => {
@@ -44,6 +141,59 @@ export const GeminiInsightsPage: React.FC<GeminiInsightsPageProps> = ({
       window.history.back();
     }
   };
+
+  if (!postId && !initialPost) {
+    return (
+      <div className="w-full max-w-3xl mx-auto px-md sm:px-lg py-lg">
+        <Card className="p-lg space-y-3 text-center">
+          <h1 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
+            Gemini Insights
+          </h1>
+          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Select a post from the feed and click <strong>Gemini</strong> to generate contextual analysis for that specific post.
+          </p>
+          <div className="pt-2">
+            <Link
+              to={ROUTES.home}
+              className="inline-block rounded bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary"
+            >
+              Browse Feed
+            </Link>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="w-full max-w-3xl mx-auto px-md sm:px-lg py-lg">
+        <Card className="p-lg text-center text-sm text-light-on-surface-variant">
+          Analyzing post #{postId} with Gemini Insights...
+        </Card>
+      </div>
+    );
+  }
+
+  if (error || !post || !insights) {
+    return (
+      <div className="w-full max-w-3xl mx-auto px-md sm:px-lg py-lg">
+        <Card className="p-lg space-y-3 text-center">
+          <h1 className="font-title text-title-md text-light-on-surface">
+            Unable to load Gemini Insights
+          </h1>
+          <p className="text-sm text-red-700">{error ?? 'Post content could not be found.'}</p>
+          <button
+            type="button"
+            onClick={handleDefaultBack}
+            className="rounded border border-light-outline px-4 py-2 text-sm font-medium"
+          >
+            Go Back
+          </button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-[1680px] mx-auto px-md sm:px-lg py-md flex flex-col gap-md">

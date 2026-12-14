@@ -3,7 +3,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.exceptions import ConflictException, NotFoundException, UnauthorizedException
 from backend.app.core.security import get_password_hash, verify_password
-from backend.app.models.user import User
+from backend.app.models.user import User, UserRole
 from backend.app.schemas.user import UserRegister, UserUpdate
 
 
@@ -27,7 +27,7 @@ class UserService:
             municipality=user_in.municipality,
             district=user_in.district,
             province=user_in.province,
-            role=user_in.role,
+            role=UserRole.CITIZEN,
         )
         db.add(db_user)
         await db.commit()

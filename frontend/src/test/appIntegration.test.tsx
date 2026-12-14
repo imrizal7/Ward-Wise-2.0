@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '@/app/App';
 import { ThemeProvider } from '@/app/ThemeProvider';
+import { AuthContext } from '@/features/auth';
 import { CommunitiesProvider } from '@/features/communities';
 import { EventsProvider } from '@/features/events';
 import { ExploreProvider } from '@/features/explore';
@@ -10,27 +11,51 @@ import { HomeFeedProvider } from '@/features/home-feed';
 import { NotificationsProvider } from '@/features/notifications';
 import { ProfileProvider } from '@/features/profile';
 import { SavedPostsProvider } from '@/features/saved-posts';
+import type { AuthContextValue } from '@/types/auth';
+
+const TEST_AUTH_VALUE: AuthContextValue = {
+  user: {
+    id: 'user-sita',
+    email: 'sita@wardwise.np',
+    username: 'sita_gurung',
+    full_name: 'Sita Gurung',
+    role: 'citizen',
+    is_active: true,
+    is_verified: true,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  },
+  isAuthenticated: true,
+  isLoading: false,
+  error: null,
+  login: vi.fn(),
+  logout: vi.fn(),
+  refreshUser: vi.fn(),
+  clearError: vi.fn(),
+};
 
 function renderIntegratedApp(initialPath = '/') {
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <HomeFeedProvider>
-          <CommunitiesProvider>
-            <ExploreProvider>
-              <EventsProvider>
-                <ProfileProvider>
-                  <SavedPostsProvider>
-                    <NotificationsProvider>
-                      <AppRoutes />
-                    </NotificationsProvider>
-                  </SavedPostsProvider>
-                </ProfileProvider>
-              </EventsProvider>
-            </ExploreProvider>
-          </CommunitiesProvider>
-        </HomeFeedProvider>
-      </MemoryRouter>
+      <AuthContext.Provider value={TEST_AUTH_VALUE}>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <HomeFeedProvider>
+            <CommunitiesProvider>
+              <ExploreProvider>
+                <EventsProvider>
+                  <ProfileProvider>
+                    <SavedPostsProvider>
+                      <NotificationsProvider>
+                        <AppRoutes />
+                      </NotificationsProvider>
+                    </SavedPostsProvider>
+                  </ProfileProvider>
+                </EventsProvider>
+              </ExploreProvider>
+            </CommunitiesProvider>
+          </HomeFeedProvider>
+        </MemoryRouter>
+      </AuthContext.Provider>
     </ThemeProvider>,
   );
 }

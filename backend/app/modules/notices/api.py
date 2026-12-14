@@ -8,10 +8,13 @@ performs central router integration in Phase 6 / Integration Support.
 """
 
 import math
+import logging
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Query, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger("wardwise.notices.api")
 
 from backend.app.core.background import background_jobs
 from backend.app.core.dependencies import get_current_user, require_role
@@ -107,7 +110,7 @@ async def upload_notice_document(
     "/{document_id}/process-ocr",
     response_model=NoticeExtractionStartResponse,
     status_code=status.HTTP_202_ACCEPTED,
-    summary="Trigger asynchronous OCR processing on document",
+    summary="Trigger OCR processing on document and stage notice draft",
 )
 async def process_ocr(
     document_id: str,
@@ -115,7 +118,18 @@ async def process_ocr(
     db: AsyncSession = Depends(get_db),
     x_request_id: Optional[str] = Header(None),
 ) -> NoticeExtractionStartResponse:
+    import os
+    from datetime import datetime, timezone
+    from backend.app.core.exceptions import NotFoundException
+    from backend.app.models.job_record import JobRecord, JobStatus
+    from backend.app.modules.notices.jobs import (
+        NoticeOCRJobHandler,
+        get_default_ocr_engine,
+        register_notice_jobs_and_policies,
+    )
+    from backend.app.modules.notices.repositories import SQLAlchemyNoticeDocumentRepository
     from backend.app.services.job_queue import JobQueue
+    from backend.app.services.storage_service import StorageService as FileStorageService
 
     res = await db.execute(
         select(NoticeDocument).where(NoticeDocument.id == document_id, NoticeDocument.is_deleted == False)
@@ -131,11 +145,118 @@ async def process_ocr(
         idempotency_key=f"ocr-{doc.id}-v1",
         request_id=x_request_id,
     )
+
+    register_notice_jobs_and_policies()
+    file_storage = FileStorageService(db=db)
+    repo = SQLAlchemyNoticeDocumentRepository(db=db)
+    handler = NoticeOCRJobHandler(
+        storage_service=file_storage,
+        ocr_engine=get_default_ocr_engine(),
+        document_repo=repo,
+    )
+
+    extraction_id: Optional[str] = None
+    draft_id: Optional[str] = None
+    job_status = "processing"
+
+    try:
+        ocr_res = await handler.handle({"notice_document_id": doc.id, "version": 1})
+        extraction_id = ocr_res.get("extraction_id")
+        job_status = "completed"
+
+        job_row_res = await db.execute(select(JobRecord).where(JobRecord.id == job_id))
+        job_row = job_row_res.scalar_one_or_none()
+        if job_row is not None:
+            job_row.status = JobStatus.COMPLETED
+            job_row.completed_at = datetime.now(timezone.utc)
+
+        if extraction_id:
+            existing_draft_res = await db.execute(
+                select(NoticeDraft).where(NoticeDraft.extraction_id == extraction_id)
+            )
+            existing_draft = existing_draft_res.scalar_one_or_none()
+            if existing_draft is not None:
+                draft_id = existing_draft.id
+            else:
+                from backend.app.modules.notices.intelligence import (
+                    NOT_SPECIFIED,
+                    extract_notice_intelligence_async,
+                )
+
+                ext_res = await db.execute(
+                    select(ExtractionResult).where(ExtractionResult.id == extraction_id)
+                )
+                ext_row = ext_res.scalar_one_or_none()
+                raw_text = (ext_row.raw_ocr_text or "").strip() if ext_row else ""
+                default_issuer = (
+                    f"{current_user.municipality or 'Dhulikhel'} Ward {current_user.ward_number} Office"
+                    if current_user.ward_number is not None
+                    else f"{current_user.municipality or 'Dhulikhel'} Municipality"
+                )
+
+                intel = await extract_notice_intelligence_async(
+                    raw_text=raw_text,
+                    filename=doc.filename,
+                    fallback_ward=current_user.ward_number,
+                    fallback_issuer=default_issuer,
+                )
+
+                if ext_row is not None:
+                    existing_fields = dict(ext_row.extracted_fields or {})
+                    existing_fields["structured_fields"] = intel.to_dict()
+                    ext_row.extracted_fields = existing_fields
+
+                    # Harmonize warnings
+                    merged_warnings = list(ext_row.extraction_warnings or [])
+                    for w in intel.warnings:
+                        if w not in merged_warnings:
+                            merged_warnings.append(w)
+                    ext_row.extraction_warnings = merged_warnings
+
+                draft = NoticeDraft(
+                    extraction_id=extraction_id,
+                    title_nepali=intel.title_nepali,
+                    title_english=intel.title_english,
+                    category=intel.category,
+                    ward_number=intel.ward if intel.ward is not None else current_user.ward_number,
+                    issuer=intel.who if intel.who != NOT_SPECIFIED else default_issuer[:255],
+                    published_date_bs=intel.published_date_bs,
+                    summary_nepali=intel.title_nepali,
+                    summary_english=intel.description,
+                    priority=intel.priority,
+                    status="drafted",
+                    created_by_user_id=current_user.id,
+                )
+                db.add(draft)
+                await db.flush()
+                db.add(
+                    NoticeAuditEvent(
+                        notice_id=draft.id,
+                        actor_id=current_user.id,
+                        from_status="extracted",
+                        to_status="drafted",
+                        reason="Auto-staged notice draft from OCR extraction",
+                        request_id=x_request_id,
+                        extra_metadata={"document_id": doc.id, "extraction_id": extraction_id},
+                    )
+                )
+                draft_id = draft.id
+    except Exception as e:
+        logger.exception(f"OCR processing failed for doc {doc.id}: {e}")
+        job_status = "failed"
+        job_row_res = await db.execute(select(JobRecord).where(JobRecord.id == job_id))
+        job_row = job_row_res.scalar_one_or_none()
+        if job_row is not None:
+            job_row.status = JobStatus.FAILED
+            job_row.last_error = str(e)[:500]
+
     await db.commit()
     return NoticeExtractionStartResponse(
         job_id=job_id,
         document_id=doc.id,
-        status="processing",
+        status=job_status,
+        extraction_id=extraction_id,
+        draft_id=draft_id,
     )
 
 

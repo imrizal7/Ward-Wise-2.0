@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from backend.app.models.user import UserRole
 
 
+
 class UserBase(BaseModel):
     email: EmailStr
     username: str = Field(..., min_length=3, max_length=50)
@@ -28,7 +29,7 @@ class UserRegister(BaseModel):
     district: Optional[str] = None
     province: Optional[str] = None
     language_preference: Optional[Literal["en", "ne"]] = None
-    role: UserRole = UserRole.CITIZEN
+
 
 
 class UserLogin(BaseModel):

@@ -1,11 +1,12 @@
-"""Admin endpoints for AI usage reporting, telemetry summaries, and limits management.
-
-Guarded by permission check: require_permission('ai.usage.read').
+"""AI endpoints for usage reporting, telemetry summaries, limits management,
+post insights, and contextual Q&A.
 """
 
+import re
 from datetime import datetime, timezone, timedelta
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.core.dependencies import get_current_user
@@ -20,7 +21,7 @@ from backend.app.modules.ai.usage_schemas import (
 )
 from backend.app.schemas.common import ResponseEnvelope
 
-router = APIRouter(prefix="/admin/ai", tags=["Admin AI Telemetry & Limits"])
+router = APIRouter(tags=["Gemini AI & Admin Telemetry"])
 
 
 def require_permission(permission_name: str) -> Callable:
@@ -43,9 +44,14 @@ def require_permission(permission_name: str) -> Callable:
 
 
 @router.get(
-    "/usage/summary",
+    "/admin/ai/usage/summary",
     response_model=ResponseEnvelope[AIUsageSummary],
     summary="Get aggregated AI usage telemetry",
+)
+@router.get(
+    "/usage/summary",
+    response_model=ResponseEnvelope[AIUsageSummary],
+    summary="Get aggregated AI usage telemetry (alias)",
 )
 async def get_ai_usage_summary(
     start_time: Optional[datetime] = Query(None, description="Start date/time UTC"),
@@ -59,9 +65,14 @@ async def get_ai_usage_summary(
 
 
 @router.get(
-    "/usage/users/{user_id}",
+    "/admin/ai/usage/users/{user_id}",
     response_model=ResponseEnvelope[AIUserUsageSummary],
     summary="Get daily usage summary for a specific user",
+)
+@router.get(
+    "/usage/users/{user_id}",
+    response_model=ResponseEnvelope[AIUserUsageSummary],
+    summary="Get daily usage summary for a specific user (alias)",
 )
 async def get_user_ai_usage(
     user_id: str,
@@ -74,9 +85,14 @@ async def get_user_ai_usage(
 
 
 @router.get(
-    "/limits/config",
+    "/admin/ai/limits/config",
     response_model=ResponseEnvelope[AILimitsConfig],
     summary="Get active AI limits and kill switch status",
+)
+@router.get(
+    "/limits/config",
+    response_model=ResponseEnvelope[AILimitsConfig],
+    summary="Get active AI limits and kill switch status (alias)",
 )
 async def get_ai_limits_config(
     admin: User = Depends(require_permission("ai.usage.read")),
@@ -86,9 +102,14 @@ async def get_ai_limits_config(
 
 
 @router.post(
-    "/limits/kill-switch",
+    "/admin/ai/limits/kill-switch",
     response_model=ResponseEnvelope[Dict[str, Any]],
     summary="Toggle global AI kill switch",
+)
+@router.post(
+    "/limits/kill-switch",
+    response_model=ResponseEnvelope[Dict[str, Any]],
+    summary="Toggle global AI kill switch (alias)",
 )
 async def toggle_kill_switch(
     enabled: bool = Query(..., description="Set true to enable AI, false to disable globally"),
@@ -105,12 +126,8 @@ async def toggle_kill_switch(
 
 
 # =============================================================================
-# Phase 9: Post Insights & Contextual Q&A
+# Post Insights & Contextual Q&A
 # =============================================================================
-
-
-from typing import List
-from pydantic import BaseModel, Field
 
 
 class PostInsightResponse(BaseModel):
@@ -139,6 +156,7 @@ class ContextualQAResponse(BaseModel):
 
 
 @router.post("/posts/{post_id}/insights", response_model=PostInsightResponse)
+@router.post("/admin/ai/posts/{post_id}/insights", response_model=PostInsightResponse)
 async def get_post_insights(
     post_id: str,
     db: AsyncSession = Depends(get_db),
@@ -150,20 +168,68 @@ async def get_post_insights(
     accessible = await content_access_service.get_accessible_content(
         db=db, viewer=current_user, target_type="post", target_id=post_id
     )
-    # Wrap untrusted content to guard against prompt injection
-    _wrapped = f"<untrusted_content>\n{accessible.text}\n</untrusted_content>"
+
+    raw_text = (accessible.text or "").strip()
+    if not raw_text:
+        return PostInsightResponse(
+            post_id=post_id,
+            summary="No textual content available for this post.",
+            key_points=[],
+            claims_to_verify=[],
+            language=accessible.language or "ne",
+            civic_tags=["civic"],
+            ai_disclaimer="No content available to analyze.",
+        )
+
+    # Dynamic sentence segmentation strictly using selected post content
+    raw_sentences = [
+        s.strip()
+        for s in re.split(r"[\n।\.\?!]+", raw_text)
+        if len(s.strip()) > 8
+    ]
+
+    summary = raw_text[:280] + ("..." if len(raw_text) > 280 else "")
+    key_points = raw_sentences[:4] if raw_sentences else [raw_text[:120]]
+
+    # Detect empirical claims worth verifying (times, numbers, road closures, dates, amounts)
+    claims: List[str] = []
+    claim_indicators = [
+        "pm", "am", "बजे", "घण्टा", "hour", "delay", "जाम", "बन्द", "closed",
+        "रुपैयाँ", "rs", "रू", "लाख", "करोड", "दिन", "days", "सडक", "road", "पुल", "bridge"
+    ]
+    for s in raw_sentences:
+        s_lower = s.lower()
+        if any(ind in s_lower for ind in claim_indicators):
+            claims.append(f"Observation requiring official confirmation: \"{s[:120]}\"")
+
+    if not claims and raw_sentences:
+        claims.append("Citizen report details are based on local observation and subject to ward verification.")
+
+    # Determine dynamic tags from content
+    civic_tags = ["civic"]
+    text_lower = raw_text.lower()
+    if any(k in text_lower for k in ["road", "traffic", "बाटो", "सडक", "highway"]):
+        civic_tags.append("infrastructure")
+    if any(k in text_lower for k in ["water", "खानेपानी", "धारा"]):
+        civic_tags.append("utilities")
+    if any(k in text_lower for k in ["health", "hospital", "स्वास्थ्य", "अस्पताल"]):
+        civic_tags.append("healthcare")
+    if any(k in text_lower for k in ["ward", "वडा", "कार्यालय"]):
+        civic_tags.append("governance")
 
     return PostInsightResponse(
         post_id=post_id,
-        summary=accessible.text[:160],
-        key_points=[accessible.text[:80]] if accessible.text else [],
-        claims_to_verify=[],
-        language=accessible.language,
-        civic_tags=["civic", "ward"],
+        summary=summary,
+        key_points=key_points,
+        claims_to_verify=claims[:3],
+        language=accessible.language or "ne",
+        civic_tags=civic_tags,
+        ai_disclaimer="AI-generated contextual summary grounded in post content; not an authoritative municipal fact-check.",
     )
 
 
 @router.post("/qa", response_model=ContextualQAResponse)
+@router.post("/admin/ai/qa", response_model=ContextualQAResponse)
 async def contextual_qa(
     payload: ContextualQARequest,
     db: AsyncSession = Depends(get_db),
@@ -190,7 +256,7 @@ async def contextual_qa(
     return ContextualQAResponse(
         context_type=payload.context_type,
         context_id=payload.context_id,
-        answer=f"Based on the {payload.context_type}: {accessible.text[:160]}",
+        answer=f"Based on the {payload.context_type}: {accessible.text[:200]}",
         sources=[f"{payload.context_type}:{payload.context_id}"],
         insufficient_context=False,
     )

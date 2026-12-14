@@ -394,7 +394,7 @@ const INITIAL_DETAIL_EXTRAS: Record<string, CommunityDetailExtras> = {
       },
       {
         id: 'm-ktm-3',
-        name: 'Sita Gurung',
+        name: 'Sunita Lama',
         role: 'member',
         locationLabel: 'Kathmandu Valley',
         joinedAtLabel: 'Joined Mar 2025',
@@ -543,7 +543,7 @@ const INITIAL_DETAIL_EXTRAS: Record<string, CommunityDetailExtras> = {
         comments: [
           {
             id: 'dhl-c1',
-            authorName: 'Sita Gurung',
+            authorName: 'Anjali Tamang',
             createdAtLabel: '1h ago',
             text: 'Count me in! Bringing two neighbors from Kali Devi trail.',
           },
@@ -573,7 +573,7 @@ const INITIAL_DETAIL_EXTRAS: Record<string, CommunityDetailExtras> = {
       },
       {
         id: 'm-dhl-2',
-        name: 'Sita Gurung',
+        name: 'Anjali Tamang',
         role: 'member',
         locationLabel: 'Dhulikhel',
         joinedAtLabel: 'Joined Jan 2025',
@@ -925,7 +925,7 @@ export const communitiesMockAdapter: CommunitiesAdapter = {
       postsPerDay: 0,
       accessType: input.accessType,
       membershipStatus: 'joined',
-      admins: [{ id: 'user-sita', name: 'Sita Gurung', role: 'Creator' }],
+      admins: [{ id: 'user-creator', name: 'WardWise Citizen', role: 'Creator' }],
     };
 
     communitiesStore = [created, ...communitiesStore];
@@ -936,8 +936,8 @@ export const communitiesMockAdapter: CommunitiesAdapter = {
         announcements: [],
         members: [
           {
-            id: 'user-sita',
-            name: 'Sita Gurung',
+            id: 'user-creator',
+            name: 'WardWise Citizen',
             role: 'admin',
             roleLabel: 'Creator',
             locationLabel: created.locationLabel,

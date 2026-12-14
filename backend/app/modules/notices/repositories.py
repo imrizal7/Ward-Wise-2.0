@@ -91,14 +91,27 @@ class SQLAlchemyNoticeDocumentRepository:
         }
         confidence_scores = {"overall": getattr(output, "overall_confidence", 0.0)}
 
+        engine_name = getattr(output, "engine_name", "GeminiVisionEngine") or "GeminiVisionEngine"
+        warnings = getattr(output, "warnings", []) or []
+        model_ver = getattr(output, "model_version", None)
+
+        is_fallback = any("fallback" in str(w).lower() or "unavailable" in str(w).lower() for w in warnings)
+        if "tesseract" in engine_name.lower():
+            ai_provider_str = "local_tesseract"
+            model_ver = model_ver or "local-tesseract"
+        else:
+            ai_provider_str = "GeminiVisionEngine" if "gemini" in engine_name.lower() else engine_name
+            if not model_ver:
+                model_ver = "gemini-local-fallback" if is_fallback else "gemini-2.5-flash"
+
         record = ExtractionResult(
             document_id=notice_document_id,
             raw_ocr_text=output.raw_text,
             extracted_fields=extracted_fields,
             confidence_scores=confidence_scores,
             extraction_warnings=getattr(output, "warnings", []) or [],
-            ai_provider=getattr(output, "engine_name", "gemini") or "gemini",
-            model_version="gemini-2.5-flash",
+            ai_provider=ai_provider_str,
+            model_version=model_ver,
         )
         self.db.add(record)
         await self.db.flush()

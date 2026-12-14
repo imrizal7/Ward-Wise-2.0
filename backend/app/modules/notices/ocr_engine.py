@@ -30,6 +30,7 @@ class OCRDocumentResult(BaseModel):
     raw_text: str = ""
     overall_confidence: float = 0.0
     engine_name: str = ""
+    model_version: Optional[str] = None
     pages_count: int = 0
     warnings: List[str] = Field(default_factory=list)
 

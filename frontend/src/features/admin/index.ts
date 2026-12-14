@@ -1,4 +1,5 @@
 export { AdminDashboardPage } from './AdminDashboardPage';
+export { AdminGrievanceQueuePage } from './pages/AdminGrievanceQueuePage';
 export { AdminNoticeQueuePage } from './pages/AdminNoticeQueuePage';
 export { AdminNoticeUploadPage } from './pages/AdminNoticeUploadPage';
 export { AdminNoticeReviewPage } from './pages/AdminNoticeReviewPage';

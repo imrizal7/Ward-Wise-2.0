@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { apiClient, getStoredAccessToken } from '@/services/apiClient';
 import {
   CommunitiesContext,
   type CategoryFilter,
@@ -9,6 +10,8 @@ import { communitiesMockAdapter } from './services/communitiesMockAdapter';
 import type {
   CommunitiesAdapter,
   Community,
+  CommunityAccessType,
+  CommunityCategory,
   CommunityDetailPayload,
   CreateCommunityInput,
   MembershipStatus,
@@ -17,6 +20,26 @@ import type {
 export interface CommunitiesProviderProps {
   children: ReactNode;
   adapter?: CommunitiesAdapter;
+}
+
+interface BackendCommunityItem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  category: string;
+  visibility: string;
+  province: string;
+  location_label: string;
+  ward_number?: number;
+  cover_image_url?: string;
+  member_count: number;
+}
+
+interface BackendCommunityDetail extends BackendCommunityItem {
+  rules?: Array<{ title: string; description: string }>;
+  user_membership_status?: string | null;
+  user_role?: string | null;
 }
 
 function getNextMembershipStatus(community: Community): MembershipStatus {
@@ -45,18 +68,38 @@ export function CommunitiesProvider({
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailNotFound, setDetailNotFound] = useState<boolean>(false);
 
+  const useLiveApi = adapter === communitiesMockAdapter && Boolean(getStoredAccessToken());
+
   const reload = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await adapter.fetchCommunities();
-      setCommunities(data);
+      if (useLiveApi) {
+        const data = await apiClient.get<BackendCommunityItem[]>('/communities');
+        const mapped: Community[] = (data || []).map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          name: c.name,
+          description: c.description,
+          category: (c.category?.toLowerCase() || 'civic') as CommunityCategory,
+          coverImageUrl: c.cover_image_url || '',
+          locationLabel: c.location_label,
+          province: c.province || 'Bagmati Province',
+          memberCount: c.member_count || 1,
+          accessType: (c.visibility?.toLowerCase() === 'private' ? 'restricted' : 'public') as CommunityAccessType,
+          membershipStatus: 'not_joined',
+        }));
+        setCommunities(mapped);
+      } else {
+        const data = await adapter.fetchCommunities();
+        setCommunities(data);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load communities.');
     } finally {
       setIsLoading(false);
     }
-  }, [adapter]);
+  }, [adapter, useLiveApi]);
 
   useEffect(() => {
     void reload();
@@ -77,12 +120,41 @@ export function CommunitiesProvider({
       setDetailError(null);
       setDetailNotFound(false);
       try {
-        const payload = await adapter.fetchCommunityBySlug(normalized);
-        if (!payload) {
-          setDetail(null);
-          setDetailNotFound(true);
+        if (useLiveApi) {
+          const res = await apiClient.get<BackendCommunityDetail>(`/communities/${encodeURIComponent(normalized)}`);
+          setDetail({
+            community: {
+              id: res.id,
+              slug: res.slug,
+              name: res.name,
+              description: res.description,
+              category: (res.category?.toLowerCase() || 'civic') as CommunityCategory,
+              coverImageUrl: res.cover_image_url || '',
+              locationLabel: res.location_label,
+              province: res.province || 'Bagmati Province',
+              memberCount: res.member_count || 1,
+              accessType: (res.visibility?.toLowerCase() === 'private' ? 'restricted' : 'public') as CommunityAccessType,
+              membershipStatus:
+                res.user_membership_status === 'ACTIVE'
+                  ? 'joined'
+                  : res.user_membership_status === 'PENDING'
+                  ? 'request_pending'
+                  : 'not_joined',
+            },
+            posts: [],
+            announcements: [],
+            members: [],
+            events: [],
+            rules: (res.rules || []).map((r) => r.title),
+          });
         } else {
-          setDetail(payload);
+          const payload = await adapter.fetchCommunityBySlug(normalized);
+          if (!payload) {
+            setDetail(null);
+            setDetailNotFound(true);
+          } else {
+            setDetail(payload);
+          }
         }
       } catch (err) {
         setDetail(null);
@@ -93,7 +165,7 @@ export function CommunitiesProvider({
         setIsDetailLoading(false);
       }
     },
-    [adapter],
+    [adapter, useLiveApi],
   );
 
   const provinces = useMemo(() => {
@@ -141,6 +213,22 @@ export function CommunitiesProvider({
 
   const toggleMembership = useCallback(
     async (community: Community) => {
+      if (useLiveApi) {
+        if (community.membershipStatus === 'joined') {
+          await apiClient.post(`/communities/${community.id}/leave`).catch(() => {});
+          const updated: Community = { ...community, membershipStatus: 'not_joined', memberCount: Math.max(0, community.memberCount - 1) };
+          setCommunities((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+          setDetail((prev) => (prev && prev.community.id === updated.id ? { ...prev, community: updated } : prev));
+          return;
+        } else {
+          await apiClient.post(`/communities/${community.id}/join`).catch(() => {});
+          const nextStatus: MembershipStatus = community.accessType === 'public' ? 'joined' : 'request_pending';
+          const updated: Community = { ...community, membershipStatus: nextStatus, memberCount: nextStatus === 'joined' ? community.memberCount + 1 : community.memberCount };
+          setCommunities((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+          setDetail((prev) => (prev && prev.community.id === updated.id ? { ...prev, community: updated } : prev));
+          return;
+        }
+      }
       const nextStatus = getNextMembershipStatus(community);
       const updated = await adapter.updateMembership(community.id, nextStatus);
       setCommunities((prev) =>
@@ -152,16 +240,41 @@ export function CommunitiesProvider({
           : prev,
       );
     },
-    [adapter],
+    [adapter, useLiveApi],
   );
 
   const createCommunity = useCallback(
     async (input: CreateCommunityInput): Promise<Community> => {
+      if (useLiveApi) {
+        const created = await apiClient.post<BackendCommunityItem>('/communities', {
+          name: input.name,
+          description: input.description,
+          category: input.category.toUpperCase(),
+          visibility: input.accessType === 'restricted' ? 'PRIVATE' : 'PUBLIC',
+          province: input.province,
+          location_label: input.locationLabel,
+        });
+        const newComm: Community = {
+          id: created.id,
+          slug: created.slug,
+          name: created.name,
+          description: created.description,
+          category: (created.category?.toLowerCase() || 'civic') as CommunityCategory,
+          coverImageUrl: created.cover_image_url || '',
+          locationLabel: created.location_label,
+          province: created.province,
+          memberCount: created.member_count || 1,
+          accessType: (created.visibility?.toLowerCase() === 'private' ? 'restricted' : 'public') as CommunityAccessType,
+          membershipStatus: 'joined',
+        };
+        setCommunities((prev) => [newComm, ...prev]);
+        return newComm;
+      }
       const created = await adapter.createCommunity(input);
       setCommunities((prev) => [created, ...prev]);
       return created;
     },
-    [adapter],
+    [adapter, useLiveApi],
   );
 
   const toggleDetailPostLike = useCallback((postId: string) => {

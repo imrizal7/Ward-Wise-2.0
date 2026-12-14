@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import type { AuthUser } from '@/types/auth';
+import { fetchFeedFromApi } from '@/features/home-feed/services/homeFeedApiAdapter';
 import { ProfileContext, type ProfileContextValue } from './profile-context';
 import { profileMockAdapter } from './services/profileMockAdapter';
 import type { ProfileAdapter, ProfileTab, UpdateProfileInput, UserProfile } from './types';
@@ -17,14 +20,81 @@ export function ProfileProvider({
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
 
+  const useLiveApi = adapter === profileMockAdapter && Boolean(getStoredAccessToken());
+
   const loadProfile = useCallback(
     async (profileId?: string) => {
       setIsLoading(true);
       setError(null);
       try {
-        const loaded = await adapter.fetchProfile(profileId);
-        setProfile(loaded);
-        setActiveTab('posts');
+        if (useLiveApi) {
+          const isMe = !profileId;
+          let fullUser: AuthUser | null = null;
+          let targetId = profileId;
+          let displayName = 'WardWise User';
+          let avatarUrl: string | undefined;
+          let bio = '';
+          let roleBadge = 'Citizen';
+          let publicLocation: string | undefined;
+          let joinedLabel = 'Member';
+
+          if (isMe) {
+            fullUser = await apiClient.get<AuthUser>('/users/me');
+            targetId = fullUser.id;
+            displayName = fullUser.full_name;
+            avatarUrl = fullUser.avatar_url ?? undefined;
+            bio = fullUser.bio ?? '';
+            roleBadge = fullUser.role.replace(/_/g, ' ');
+            publicLocation = fullUser.municipality
+              ? `${fullUser.municipality}${fullUser.ward_number ? ` · Ward ${fullUser.ward_number}` : ''}`
+              : undefined;
+            joinedLabel = `Joined ${new Date(fullUser.created_at).getFullYear()}`;
+          } else {
+            const summary = await apiClient.get<{
+              id: string;
+              name: string;
+              avatar_url?: string | null;
+              role: string;
+              location?: string | null;
+            }>(`/users/${encodeURIComponent(profileId!)}`);
+            targetId = summary.id;
+            displayName = summary.name;
+            avatarUrl = summary.avatar_url ?? undefined;
+            roleBadge = summary.role.replace(/_/g, ' ');
+            publicLocation = summary.location ?? undefined;
+          }
+
+          let userPosts: UserProfile['posts'] = [];
+          try {
+            const allPosts = await fetchFeedFromApi();
+            userPosts = allPosts.filter((p) => p.author.id === targetId);
+          } catch {
+            userPosts = [];
+          }
+
+          setProfile({
+            id: targetId!,
+            name: displayName,
+            avatarUrl,
+            roleTag: roleBadge,
+            bio: bio || `Signed in as ${displayName} (${roleBadge}).`,
+            publicLocation,
+            joinedLabel,
+            followerCount: 0,
+            followingCount: 0,
+            isFollowing: false,
+            isOwnProfile: isMe,
+            posts: userPosts,
+            communities: [],
+            followers: [],
+            savedPreviewPosts: [],
+          });
+          setActiveTab('posts');
+        } else {
+          const loaded = await adapter.fetchProfile(profileId);
+          setProfile(loaded);
+          setActiveTab('posts');
+        }
       } catch (err) {
         setProfile(null);
         setError(err instanceof Error ? err.message : 'Unable to load profile.');
@@ -32,7 +102,7 @@ export function ProfileProvider({
         setIsLoading(false);
       }
     },
-    [adapter],
+    [adapter, useLiveApi],
   );
 
   const toggleFollowProfile = useCallback(() => {
@@ -49,17 +119,29 @@ export function ProfileProvider({
     });
   }, []);
 
-  const updateProfile = useCallback((input: UpdateProfileInput) => {
-    setProfile((prev) => {
-      if (!prev || !prev.isOwnProfile) return prev;
-      return {
-        ...prev,
-        name: input.name.trim() || prev.name,
-        bio: input.bio.trim(),
-        publicLocation: input.publicLocation?.trim() || undefined,
-      };
-    });
-  }, []);
+  const updateProfile = useCallback(
+    (input: UpdateProfileInput) => {
+      setProfile((prev) => {
+        if (!prev || !prev.isOwnProfile) return prev;
+        return {
+          ...prev,
+          name: input.name.trim() || prev.name,
+          bio: input.bio.trim(),
+          publicLocation: input.publicLocation?.trim() || undefined,
+        };
+      });
+      if (useLiveApi) {
+        void apiClient
+          .patch('/users/me', {
+            full_name: input.name.trim() || undefined,
+            bio: input.bio.trim(),
+            municipality: input.publicLocation?.trim() || undefined,
+          })
+          .catch(() => {});
+      }
+    },
+    [useLiveApi],
+  );
 
   const toggleLikePost = useCallback((postId: string) => {
     setProfile((prev) => {

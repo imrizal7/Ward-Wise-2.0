@@ -10,6 +10,12 @@ from backend.app.models.base import BaseModel, SoftDeleteMixin
 
 
 class GrievanceStatus(str, Enum):
+    SUBMITTED = "submitted"
+    UNDER_REVIEW = "under_review"
+    IN_PROGRESS = "in_progress"
+    RESOLVED = "resolved"
+    REJECTED = "rejected"
+    # Legacy aliases for backwards compatibility
     DRAFT = "draft"
     READY = "ready"
     EXPORTED = "exported"

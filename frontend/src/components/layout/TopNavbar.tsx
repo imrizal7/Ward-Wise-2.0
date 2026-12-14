@@ -74,12 +74,19 @@ export function TopNavbar({
           aria-label="WardWise Home"
           className="shrink-0 w-9 h-9 rounded-full bg-light-primary text-light-on-primary dark:bg-dark-primary-container dark:text-dark-primary flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
         >
-          <span
-            className="material-symbols-outlined material-icon-filled text-[20px]"
+          <svg
+            className="w-5 h-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
             aria-hidden="true"
           >
-            eco
-          </span>
+            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" />
+            <path d="M9 12l2 2 4-4" />
+          </svg>
         </Link>
 
         <form onSubmit={handleFormSubmit} className="flex-1 min-w-0">

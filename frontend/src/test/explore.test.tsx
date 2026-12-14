@@ -51,7 +51,7 @@ describe('Explore Feature (Phase 3)', () => {
     expect(screen.getByLabelText('Loading explore')).toBeInTheDocument();
 
     expect(
-      await screen.findByText('Araniko Highway Dhulikhel–Sanga widening schedule'),
+      await screen.findByText('Dhulikhel Ward Road Maintenance & Widening Schedule'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Discover communities')).toBeInTheDocument();
     expect(screen.getByLabelText('Discover people')).toBeInTheDocument();

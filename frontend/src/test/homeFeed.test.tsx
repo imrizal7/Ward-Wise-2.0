@@ -99,7 +99,7 @@ describe('Home Feed Feature (Phase 2)', () => {
     renderHomeFeed();
     await screen.findByText('Ramesh Adhikari');
 
-    const composerInput = screen.getByPlaceholderText(/what's happening in your community, sita/i);
+    const composerInput = screen.getByLabelText('Create post content');
     fireEvent.change(composerInput, {
       target: { value: 'Community blood donation camp this Saturday.' },
     });

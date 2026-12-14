@@ -14,6 +14,26 @@ import { AdminLayout } from '../components/AdminLayout';
 import { NoticeStatusBadge } from '../components/NoticeStatusBadge';
 import type { NoticeAuditLogItem, NoticeDraftDetailResponse, NoticeDraftStatus, NoticePriority } from '../types';
 
+interface StructuredNoticeIntelligence {
+  ward?: number | null;
+  who?: string;
+  what?: string;
+  where?: string;
+  when?: string;
+  published_date_bs?: string | null;
+  deadline_bs?: string | null;
+  description?: string;
+  reference?: string;
+  requirements?: string;
+  contact?: string;
+  title_nepali?: string;
+  title_english?: string;
+  category?: string;
+  priority?: string;
+  confidence?: number;
+  warnings?: string[];
+}
+
 const EDITABLE_STATUSES = new Set(['drafted', 'in_review', 'rejected']);
 
 export function AdminNoticeReviewPage() {
@@ -26,6 +46,7 @@ export function AdminNoticeReviewPage() {
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [auditEvents, setAuditEvents] = useState<NoticeAuditLogItem[]>([]);
+  const [composerTab, setComposerTab] = useState<'edit' | 'preview'>('edit');
 
   // Editable form state
   const [titleNepali, setTitleNepali] = useState('');
@@ -298,9 +319,22 @@ export function AdminNoticeReviewPage() {
                     <h2 className="text-sm font-bold uppercase tracking-wider text-[#1E3D33]">
                       AI-Generated Extraction
                     </h2>
-                    <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                      AI-Generated (Verify Before Publishing)
-                    </span>
+                    {draft.extraction?.ai_provider?.includes('local') ||
+                    draft.extraction?.ai_provider?.includes('tesseract') ||
+                    draft.extraction?.model_version?.includes('fallback') ||
+                    draft.extraction?.extraction_warnings?.some((w) =>
+                      w.toLowerCase().includes('fallback') || w.toLowerCase().includes('unavailable')
+                    ) ? (
+                      <span className="rounded bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 border border-amber-300 flex items-center gap-1">
+                        <span className="inline-block w-2 h-2 rounded-full bg-amber-500"></span>
+                        Local OCR Fallback (Gemini Offline)
+                      </span>
+                    ) : (
+                      <span className="rounded bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 border border-emerald-300 flex items-center gap-1">
+                        <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Gemini Vision Extraction
+                      </span>
+                    )}
                   </div>
                   {draft.extraction ? (
                     <div className="space-y-3 text-xs">
@@ -309,10 +343,10 @@ export function AdminNoticeReviewPage() {
                       </p>
                       {draft.extraction.extraction_warnings.length > 0 && (
                         <div className="rounded border border-amber-200 bg-amber-50 p-2.5 text-amber-900">
-                          <p className="font-semibold">Warnings:</p>
-                          <ul className="list-disc pl-4 mt-1">
+                          <p className="font-semibold">Human Review Warnings ({draft.extraction.extraction_warnings.length}):</p>
+                          <ul className="list-disc pl-4 mt-1 space-y-0.5">
                             {draft.extraction.extraction_warnings.map((w, idx) => (
-                              <li key={idx}>{w}</li>
+                              <li key={idx}>{String(w)}</li>
                             ))}
                           </ul>
                         </div>
@@ -328,15 +362,192 @@ export function AdminNoticeReviewPage() {
                     <p className="text-xs text-[#5A6B64]">No extraction record attached.</p>
                   )}
                 </Card>
+
+                {/* Structured Notice Intelligence (9 Required Fields) */}
+                {Boolean(
+                  draft.extraction?.extracted_fields &&
+                    (draft.extraction.extracted_fields as Record<string, unknown>).structured_fields
+                ) && (
+                  <Card className="p-5 border border-[#E5E0D0] bg-white space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-bold uppercase tracking-wider text-[#1E3D33]">
+                        AI Structured Information Extraction
+                      </h2>
+                      {Boolean(
+                        (
+                          (draft.extraction?.extracted_fields as Record<string, unknown>)
+                            ?.structured_fields as StructuredNoticeIntelligence
+                        )?.confidence
+                      ) && (
+                        <span className="text-[11px] font-semibold text-[#5A6B64]">
+                          Extraction Score:{' '}
+                          {Math.round(
+                            Number(
+                              (
+                                (draft.extraction?.extracted_fields as Record<string, unknown>)
+                                  ?.structured_fields as StructuredNoticeIntelligence
+                              ).confidence
+                            ) * 100
+                          )}
+                          %
+                        </span>
+                      )}
+                    </div>
+
+                    {(() => {
+                      const sf = (
+                        draft.extraction?.extracted_fields as Record<string, unknown>
+                      )?.structured_fields as StructuredNoticeIntelligence;
+                      if (!sf) return null;
+                      return (
+                        <div className="grid gap-2.5 text-xs sm:grid-cols-2">
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5">
+                            <span className="font-semibold text-[#1E3D33] block">1. Ward:</span>
+                            <span className="text-[#5A6B64]">
+                              {sf.ward !== null && sf.ward !== undefined ? (
+                                `Ward ${sf.ward}`
+                              ) : (
+                                <span className="text-amber-800 italic">Not specified in original notice</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5">
+                            <span className="font-semibold text-[#1E3D33] block">2. Who (Issuing Authority):</span>
+                            <span className="text-[#5A6B64]">
+                              {sf.who && sf.who !== 'Not specified in the original notice.' ? (
+                                sf.who
+                              ) : (
+                                <span className="text-amber-800 italic">Not specified in original notice</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5">
+                            <span className="font-semibold text-[#1E3D33] block">3. What (Category / Subject):</span>
+                            <span className="text-[#5A6B64]">{sf.what || 'General Municipal Notice'}</span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5">
+                            <span className="font-semibold text-[#1E3D33] block">4. Where (Location / Area):</span>
+                            <span className="text-[#5A6B64]">
+                              {sf.where && sf.where !== 'Not specified in the original notice.' ? (
+                                sf.where
+                              ) : (
+                                <span className="text-amber-800 italic">Not specified in original notice</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5 sm:col-span-2">
+                            <span className="font-semibold text-[#1E3D33] block">5. When (Dates & Deadlines):</span>
+                            <span className="text-[#5A6B64]">{sf.when || 'Date not specified'}</span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5">
+                            <span className="font-semibold text-[#1E3D33] block">6. Reference Number:</span>
+                            <span className="text-[#5A6B64]">
+                              {sf.reference && sf.reference !== 'Not specified in the original notice.' ? (
+                                sf.reference
+                              ) : (
+                                <span className="text-amber-800 italic">Not specified in original notice</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5">
+                            <span className="font-semibold text-[#1E3D33] block">7. Requirements / Eligibility:</span>
+                            <span className="text-[#5A6B64]">
+                              {sf.requirements && sf.requirements !== 'Not specified in the original notice.' ? (
+                                sf.requirements
+                              ) : (
+                                <span className="text-amber-800 italic">Not specified in original notice</span>
+                              )}
+                            </span>
+                          </div>
+                          <div className="rounded-lg border border-[#E5E0D0] bg-[#FCFAF2] p-2.5 sm:col-span-2">
+                            <span className="font-semibold text-[#1E3D33] block">8. Official Contact:</span>
+                            <span className="text-[#5A6B64]">
+                              {sf.contact && sf.contact !== 'Not specified in the original notice.' ? (
+                                sf.contact
+                              ) : (
+                                <span className="text-amber-800 italic">Not specified in original notice</span>
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </Card>
+                )}
               </div>
 
               {/* Right: Editable Official Draft & Workflow */}
               <div className="space-y-5">
                 <Card className="p-5 border border-[#E5E0D0] bg-white">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-[#1E3D33] mb-4">
-                    Official Notice Draft
-                  </h2>
-                  <form onSubmit={handleSave} className="space-y-3 text-sm">
+                  <div className="flex items-center justify-between border-b border-[#E5E0D0] pb-2 mb-4">
+                    <h2 className="text-sm font-bold uppercase tracking-wider text-[#1E3D33]">
+                      AI Post Composer & Review
+                    </h2>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setComposerTab('edit')}
+                        className={`text-xs px-2.5 py-1 rounded font-medium ${
+                          composerTab === 'edit'
+                            ? 'bg-[#1E3D33] text-white'
+                            : 'bg-gray-100 text-[#5A6B64] hover:bg-gray-200'
+                        }`}
+                      >
+                        Edit Draft Form
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setComposerTab('preview')}
+                        className={`text-xs px-2.5 py-1 rounded font-medium ${
+                          composerTab === 'preview'
+                            ? 'bg-[#1E3D33] text-white'
+                            : 'bg-gray-100 text-[#5A6B64] hover:bg-gray-200'
+                        }`}
+                      >
+                        Live Feed Preview
+                      </button>
+                    </div>
+                  </div>
+
+                  {composerTab === 'preview' ? (
+                    <div className="rounded-xl border border-[#E5E0D0] bg-[#FCFAF2] p-5 space-y-4">
+                      <div className="flex items-center justify-between text-xs text-[#5A6B64]">
+                        <span className="font-semibold text-[#1E3D33] uppercase tracking-wide">
+                          {issuer || 'Ward Office'}
+                        </span>
+                        <span>{publishedDateBs ? `${publishedDateBs} BS` : 'Date pending'}</span>
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <span className="rounded bg-[#1E3D33] text-white text-[10px] px-2 py-0.5 font-bold uppercase">
+                            {category || 'General'}
+                          </span>
+                          {priority && priority !== 'normal' && (
+                            <span className="rounded bg-red-100 text-red-800 border border-red-300 text-[10px] px-1.5 py-0.5 font-bold uppercase">
+                              {priority}
+                            </span>
+                          )}
+                          <span className="rounded bg-emerald-100 text-emerald-800 text-[10px] px-2 py-0.5 font-medium">
+                            Ward {wardNumber || 'All'}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-[#1E3D33]">
+                          {titleEnglish || titleNepali || 'Untitled Notice'}
+                        </h3>
+                        {titleEnglish && titleNepali && titleEnglish !== titleNepali && (
+                          <p className="text-xs text-[#5A6B64] mt-0.5">{titleNepali}</p>
+                        )}
+                      </div>
+                      <div className="text-xs text-[#1E3D33] whitespace-pre-wrap rounded border border-[#E5E0D0] bg-white p-3.5 leading-relaxed font-sans">
+                        {summaryEnglish || summaryNepali || 'No announcement content provided.'}
+                      </div>
+                      <div className="pt-2 border-t border-[#E5E0D0] flex items-center justify-between text-[11px] text-[#5A6B64]">
+                        <span>Official Notice Preview (Pending Official Publication)</span>
+                        <span className="font-mono">Status: {draft.status.toUpperCase()}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSave} className="space-y-3 text-sm">
                     <div>
                       <label htmlFor="title_nepali" className="block text-xs font-semibold text-[#1E3D33]">
                         Nepali Title
@@ -465,6 +676,7 @@ export function AdminNoticeReviewPage() {
                       </Button>
                     )}
                   </form>
+                  )}
                 </Card>
 
                 {/* Workflow Actions */}

@@ -1,6 +1,6 @@
 from datetime import datetime
-from typing import List, Optional
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Any, List, Optional
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class CommentAuthorSummary(BaseModel):
@@ -12,8 +12,17 @@ class CommentAuthorSummary(BaseModel):
 
 
 class CommentCreate(BaseModel):
-    content: str = Field(..., min_length=1, max_length=2000)
+    content: str = Field(default="", min_length=1, max_length=2000)
+    body: Optional[str] = Field(default=None, max_length=2000)
     parent_id: Optional[str] = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def resolve_content(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if not data.get("content") and data.get("body"):
+                data["content"] = data["body"]
+        return data
 
 
 class CommentResponse(BaseModel):

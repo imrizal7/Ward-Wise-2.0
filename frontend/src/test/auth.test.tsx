@@ -28,10 +28,39 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe('Frontend Authentication & Admin Route Protection', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
+  let nextAuthHandler: ((url: string) => Response | Promise<Response>) | null = null;
+
+  function mockNextAuthResponse(res: Response) {
+    nextAuthHandler = () => res;
+  }
+
   beforeEach(() => {
     window.localStorage.clear();
     window.history.pushState({}, '', '/');
+    nextAuthHandler = null;
     fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/auth/') && nextAuthHandler) {
+        const handler = nextAuthHandler;
+        nextAuthHandler = null;
+        return handler(url);
+      }
+      if (url.includes('/api/v1/feed')) {
+        return jsonResponse({ items: [] });
+      }
+      if (url.includes('/api/v1/notices/drafts')) {
+        return jsonResponse({ items: [], total: 0, page: 1, limit: 20, pages: 1 });
+      }
+      if (
+        url.includes('/api/v1/notices') ||
+        url.includes('/api/v1/notifications') ||
+        url.includes('/api/v1/hello-sarkar')
+      ) {
+        return jsonResponse([]);
+      }
+      return jsonResponse({});
+    });
     vi.stubGlobal('fetch', fetchMock);
   });
 
@@ -47,7 +76,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
       role: 'ward_official',
     });
 
-    fetchMock.mockResolvedValueOnce(
+    mockNextAuthResponse(
       jsonResponse({
         access_token: 'jwt-token-123',
         token_type: 'bearer',
@@ -73,7 +102,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
   });
 
   it('displays error message on failed login and does not store token', async () => {
-    fetchMock.mockResolvedValueOnce(
+    mockNextAuthResponse(
       jsonResponse({ detail: 'Incorrect username or password' }, 401),
     );
 
@@ -97,7 +126,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
   it('retrieves current user on startup when token is stored', async () => {
     const citizen = makeUser({ full_name: 'Sita Gurung', role: 'citizen' });
     window.localStorage.setItem('wardwise.auth.token', 'valid-token');
-    fetchMock.mockResolvedValueOnce(jsonResponse(citizen));
+    mockNextAuthResponse(jsonResponse(citizen));
 
     window.history.pushState({}, '', '/login');
     render(<App />);
@@ -118,7 +147,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
 
   it('clears expired or invalid token and redirects /admin to /login', async () => {
     window.localStorage.setItem('wardwise.auth.token', 'expired-token');
-    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Could not validate credentials' }, 401));
+    mockNextAuthResponse(jsonResponse({ detail: 'Could not validate credentials' }, 401));
 
     window.history.pushState({}, '', '/admin');
     render(<App />);
@@ -132,7 +161,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
   it('logs out and clears stored token', async () => {
     const adminUser = makeUser({ full_name: 'Municipality Admin', role: 'municipality_admin' });
     window.localStorage.setItem('wardwise.auth.token', 'admin-token');
-    fetchMock.mockResolvedValueOnce(jsonResponse(adminUser));
+    mockNextAuthResponse(jsonResponse(adminUser));
 
     window.history.pushState({}, '', '/admin');
     render(<App />);
@@ -141,7 +170,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
       expect(screen.getByText(/administrative overview/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /sign out/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /sign out/i })[0]);
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
@@ -152,7 +181,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
   it('blocks citizen role from accessing /admin', async () => {
     const citizen = makeUser({ role: 'citizen' });
     window.localStorage.setItem('wardwise.auth.token', 'citizen-token');
-    fetchMock.mockResolvedValueOnce(jsonResponse(citizen));
+    mockNextAuthResponse(jsonResponse(citizen));
 
     window.history.pushState({}, '', '/admin');
     render(<App />);
@@ -168,7 +197,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
     async (role) => {
       const adminUser = makeUser({ full_name: `Admin ${role}`, role });
       window.localStorage.setItem('wardwise.auth.token', 'valid-admin-token');
-      fetchMock.mockResolvedValueOnce(jsonResponse(adminUser));
+      mockNextAuthResponse(jsonResponse(adminUser));
 
       window.history.pushState({}, '', '/admin');
       render(<App />);
@@ -176,11 +205,129 @@ describe('Frontend Authentication & Admin Route Protection', () => {
       await waitFor(() => {
         expect(screen.getByText(/administrative overview/i)).toBeInTheDocument();
       });
-      expect(screen.getByText(new RegExp(`Admin ${role}`))).toBeInTheDocument();
+      expect(screen.getAllByText(new RegExp(`Admin ${role}`))[0]).toBeInTheDocument();
     },
   );
 
-  it('preserves existing citizen routes', async () => {
+  it('renders /login standalone without dashboard navigation', async () => {
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Left navigation')).not.toBeInTheDocument();
+  });
+
+  it('redirects unauthenticated users from / and /admin to /login without dashboard layout', async () => {
+    window.history.pushState({}, '', '/');
+    const firstRender = render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+    firstRender.unmount();
+
+    window.history.pushState({}, '', '/admin');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
+    expect(screen.queryByRole('navigation', { name: 'Primary' })).not.toBeInTheDocument();
+  });
+
+  it('redirects regular user to / by default when logging in directly at /login', async () => {
+    const citizen = makeUser({ username: 'citizen1', full_name: 'Sita Gurung', role: 'citizen' });
+    mockNextAuthResponse(
+      jsonResponse({
+        access_token: 'citizen-jwt-1',
+        token_type: 'bearer',
+        user: citizen,
+      }),
+    );
+
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText(/email or username/i), {
+      target: { value: 'citizen1' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/');
+      expect(screen.getByRole('navigation', { name: 'Primary' })).toBeInTheDocument();
+    });
+  });
+
+  it('preserves originally requested URL across login redirect for regular users and admins', async () => {
+    const citizen = makeUser({ username: 'citizen1', role: 'citizen' });
+    mockNextAuthResponse(
+      jsonResponse({
+        access_token: 'citizen-jwt-2',
+        token_type: 'bearer',
+        user: citizen,
+      }),
+    );
+
+    window.history.pushState({}, '', '/explore?tab=local');
+    const citizenRender = render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/login');
+
+    fireEvent.change(screen.getByLabelText(/email or username/i), {
+      target: { value: 'citizen1' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/explore');
+      expect(window.location.search).toBe('?tab=local');
+      expect(screen.getByRole('heading', { name: /explore/i })).toBeInTheDocument();
+    });
+    citizenRender.unmount();
+
+    window.localStorage.clear();
+    const adminUser = makeUser({ username: 'official1', role: 'ward_official' });
+    mockNextAuthResponse(
+      jsonResponse({
+        access_token: 'admin-jwt-2',
+        token_type: 'bearer',
+        user: adminUser,
+      }),
+    );
+
+    window.history.pushState({}, '', '/admin?source=direct');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/email or username/i), {
+      target: { value: 'official1' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'secret123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/admin');
+      expect(window.location.search).toBe('?source=direct');
+      expect(screen.getByText(/administrative overview/i)).toBeInTheDocument();
+    });
+  });
+
+  it('allows authenticated users to access citizen routes', async () => {
+    const citizen = makeUser({ role: 'citizen' });
+    window.localStorage.setItem('wardwise.auth.token', 'valid-citizen-token');
+    mockNextAuthResponse(jsonResponse(citizen));
+
     window.history.pushState({}, '', '/explore');
     render(<App />);
 

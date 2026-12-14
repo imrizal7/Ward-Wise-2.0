@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Button, Card, Input, UserAvatar } from '@/components/common';
 import { cn } from '@/lib/cn';
+import { getStoredAccessToken } from '@/services/apiClient';
 import type { UserSummary } from '@/types/common';
+import { uploadMediaFile } from '../services/homeFeedApiAdapter';
 import type { CreatePostInput } from '../types';
 
 export interface PostComposerProps {
@@ -15,6 +17,7 @@ export function PostComposer({
   onCreatePost,
   onSubmitHelloSarkar,
 }: PostComposerProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [content, setContent] = useState('');
   const [isLiveDiscussion, setIsLiveDiscussion] = useState(false);
   const [showMediaField, setShowMediaField] = useState(false);
@@ -23,6 +26,8 @@ export function PostComposer({
   const [activityTag, setActivityTag] = useState('');
   const [showLocationField, setShowLocationField] = useState(false);
   const [locationLabel, setLocationLabel] = useState('');
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [mediaError, setMediaError] = useState<string | null>(null);
 
   const firstName = currentUser.name.trim().split(/\s+/)[0] || currentUser.name;
 
@@ -46,6 +51,36 @@ export function PostComposer({
     setShowLocationField(false);
   };
 
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setMediaError(null);
+    if (!file.type.startsWith('image/')) {
+      setMediaError('Please select a valid image file (PNG, JPG, WebP, GIF).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setMediaError('Image must be 10 MB or smaller.');
+      return;
+    }
+
+    if (getStoredAccessToken()) {
+      setUploadingMedia(true);
+      try {
+        const uploaded = await uploadMediaFile(file);
+        setMediaUrl(uploaded.url);
+        setShowMediaField(true);
+      } catch (err) {
+        setMediaError(err instanceof Error ? err.message : 'Failed to upload image.');
+      } finally {
+        setUploadingMedia(false);
+      }
+    } else {
+      setMediaUrl(URL.createObjectURL(file));
+      setShowMediaField(true);
+    }
+  };
+
   return (
     <Card
       as="section"
@@ -57,6 +92,7 @@ export function PostComposer({
         <div className="flex items-center gap-sm">
           <UserAvatar name={currentUser.name} src={currentUser.avatarUrl} size="md" />
           <Input
+            id="post-composer-textarea"
             type="text"
             label="Create post content"
             hideLabel
@@ -64,10 +100,33 @@ export function PostComposer({
             inputSize="md"
             value={content}
             onChange={(event) => setContent(event.target.value)}
-            placeholder={`What's happening in your community, ${firstName}?`}
+            placeholder={`Share a local update or civic report, ${firstName}...`}
             containerClassName="flex-1"
           />
         </div>
+
+        {mediaError ? (
+          <p role="alert" className="text-xs text-red-600 px-1">
+            {mediaError}
+          </p>
+        ) : null}
+
+        {mediaUrl ? (
+          <div className="relative rounded border border-light-outline dark:border-dark-outline overflow-hidden max-w-sm">
+            <img src={mediaUrl} alt="Attachment preview" className="max-h-48 w-full object-cover" />
+            <button
+              type="button"
+              onClick={() => {
+                setMediaUrl('');
+                setShowMediaField(false);
+                if (fileInputRef.current) fileInputRef.current.value = '';
+              }}
+              className="absolute top-2 right-2 rounded-full bg-black/70 text-white px-2 py-0.5 text-xs hover:bg-black"
+            >
+              Remove
+            </button>
+          </div>
+        ) : null}
 
         {/* Optional expandable fields (collapsed by default for Stitch density) */}
         {showMediaField ? (
@@ -114,29 +173,19 @@ export function PostComposer({
 
         <div className="flex flex-wrap items-center justify-between gap-sm pt-xs">
           <div className="flex flex-wrap items-center gap-xs">
-            <button
-              type="button"
-              title="Live / Discussion"
-              aria-pressed={isLiveDiscussion}
-              onClick={() => setIsLiveDiscussion((prev) => !prev)}
-              className={cn(
-                'inline-flex items-center gap-xs px-sm py-xs rounded transition-colors duration-state-change',
-                isLiveDiscussion
-                  ? 'bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container'
-                  : 'bg-light-surface-hover text-light-on-surface-variant hover:bg-light-outline dark:bg-dark-surface-hover dark:text-dark-on-surface-variant dark:hover:bg-dark-outline',
-              )}
-            >
-              <span className="material-symbols-outlined text-[18px] text-alert" aria-hidden="true">
-                videocam
-              </span>
-              <span className="font-label text-label-md">Live</span>
-            </button>
-
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFileChange}
+              className="hidden"
+              aria-label="Upload photo"
+            />
             <button
               type="button"
               title="Photo/video"
               aria-pressed={showMediaField}
-              onClick={() => setShowMediaField((prev) => !prev)}
+              onClick={() => fileInputRef.current?.click()}
               className={cn(
                 'inline-flex items-center gap-xs px-sm py-xs rounded transition-colors duration-state-change',
                 showMediaField
@@ -150,25 +199,9 @@ export function PostComposer({
               >
                 photo_library
               </span>
-              <span className="font-label text-label-md">Photo/video</span>
-            </button>
-
-            <button
-              type="button"
-              title="Feeling/activity"
-              aria-pressed={showActivityField}
-              onClick={() => setShowActivityField((prev) => !prev)}
-              className={cn(
-                'inline-flex items-center gap-xs px-sm py-xs rounded transition-colors duration-state-change',
-                showActivityField
-                  ? 'bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-on-primary-container'
-                  : 'bg-light-surface-hover text-light-on-surface-variant hover:bg-light-outline dark:bg-dark-surface-hover dark:text-dark-on-surface-variant dark:hover:bg-dark-outline',
-              )}
-            >
-              <span className="material-symbols-outlined text-[18px] text-amber" aria-hidden="true">
-                mood
+              <span className="font-label text-label-md">
+                {uploadingMedia ? 'Uploading...' : 'Add Photo'}
               </span>
-              <span className="font-label text-label-md">Activity</span>
             </button>
 
             <button

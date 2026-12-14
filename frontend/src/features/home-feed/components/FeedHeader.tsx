@@ -8,6 +8,9 @@ export interface FeedHeaderProps {
   onTabChange: (tab: FeedTab) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  sourceMode?: 'all' | 'notices';
+  onSourceModeChange?: (mode: 'all' | 'notices') => void;
+  isAdmin?: boolean;
 }
 
 export function FeedHeader({
@@ -15,50 +18,89 @@ export function FeedHeader({
   onTabChange,
   searchQuery,
   onSearchChange,
+  sourceMode = 'all',
+  onSourceModeChange,
+  isAdmin = false,
 }: FeedHeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
     <Card padding="none" className="px-lg py-sm flex flex-col gap-sm">
       <div className="flex items-center justify-between gap-md">
-        <div className="flex items-center gap-md">
+        <div className="flex flex-wrap items-center gap-md">
           <h1 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
-            Feed
+            {isAdmin ? 'Civic Monitoring Feed' : 'Feed'}
           </h1>
-          <div
-            className="inline-flex items-center bg-light-surface-hover dark:bg-dark-surface-hover p-0.5 rounded border border-light-outline dark:border-dark-outline"
-            role="tablist"
-            aria-label="Feed filter"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'for-you'}
-              onClick={() => onTabChange('for-you')}
-              className={cn(
-                'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
-                activeTab === 'for-you'
-                  ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
-              )}
+          {onSourceModeChange ? (
+            <div
+              className="inline-flex items-center bg-light-surface-hover dark:bg-dark-surface-hover p-0.5 rounded border border-light-outline dark:border-dark-outline"
+              role="group"
+              aria-label="Content source filter"
             >
-              For You
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'following'}
-              onClick={() => onTabChange('following')}
-              className={cn(
-                'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
-                activeTab === 'following'
-                  ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
-              )}
+              <button
+                type="button"
+                aria-pressed={sourceMode === 'all'}
+                onClick={() => onSourceModeChange('all')}
+                className={cn(
+                  'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
+                  sourceMode === 'all'
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
+                )}
+              >
+                All Posts
+              </button>
+              <button
+                type="button"
+                aria-pressed={sourceMode === 'notices'}
+                onClick={() => onSourceModeChange('notices')}
+                className={cn(
+                  'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
+                  sourceMode === 'notices'
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
+                )}
+              >
+                Government Notices
+              </button>
+            </div>
+          ) : null}
+          {!isAdmin ? (
+            <div
+              className="inline-flex items-center bg-light-surface-hover dark:bg-dark-surface-hover p-0.5 rounded border border-light-outline dark:border-dark-outline"
+              role="tablist"
+              aria-label="Feed filter"
             >
-              Following
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'for-you'}
+                onClick={() => onTabChange('for-you')}
+                className={cn(
+                  'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
+                  activeTab === 'for-you'
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
+                )}
+              >
+                For You
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'following'}
+                onClick={() => onTabChange('following')}
+                className={cn(
+                  'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
+                  activeTab === 'following'
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
+                )}
+              >
+                Following
+              </button>
+            </div>
+          ) : null}
         </div>
 
         <IconButton

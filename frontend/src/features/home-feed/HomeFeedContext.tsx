@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { getStoredAccessToken } from '@/services/apiClient';
 import { HomeFeedContext, type HomeFeedContextValue } from './home-feed-context';
+import {
+  addCommentInApi,
+  createPostInApi,
+  fetchFeedFromApi,
+  toggleLikeInApi,
+  toggleSaveInApi,
+} from './services/homeFeedApiAdapter';
 import { homeFeedMockAdapter } from './services/homeFeedMockAdapter';
 import type {
   CreatePostInput,
@@ -31,21 +39,31 @@ export function HomeFeedProvider({
   const [activeTab, setActiveTab] = useState<FeedTab>(defaultTab);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const useLiveApi = adapter === homeFeedMockAdapter && Boolean(getStoredAccessToken());
+
   const loadFeed = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const payload = await adapter.fetchFeed();
-      setPosts(payload.posts);
-      setUpcomingEvents(payload.upcomingEvents);
-      setSuggestedCommunities(payload.suggestedCommunities);
-      setSuggestedPeople(payload.suggestedPeople);
+      if (useLiveApi) {
+        const livePosts = await fetchFeedFromApi();
+        setPosts(livePosts);
+        setUpcomingEvents([]);
+        setSuggestedCommunities([]);
+        setSuggestedPeople([]);
+      } else {
+        const payload = await adapter.fetchFeed();
+        setPosts(payload.posts);
+        setUpcomingEvents(payload.upcomingEvents);
+        setSuggestedCommunities(payload.suggestedCommunities);
+        setSuggestedPeople(payload.suggestedPeople);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load community feed.');
     } finally {
       setIsLoading(false);
     }
-  }, [adapter]);
+  }, [adapter, useLiveApi]);
 
   useEffect(() => {
     void loadFeed();
@@ -53,31 +71,71 @@ export function HomeFeedProvider({
 
   const createPost = useCallback(
     (input: CreatePostInput, authorName: string, authorAvatarUrl?: string) => {
+      if (useLiveApi) {
+        void createPostInApi(input)
+          .then((created) => {
+            setPosts((prev) => [created, ...prev]);
+          })
+          .catch((err) => {
+            setError(err instanceof Error ? err.message : 'Failed to publish post.');
+          });
+        return;
+      }
       const newPost = adapter.createPost(input, authorName, authorAvatarUrl);
       setPosts((prev) => [newPost, ...prev]);
     },
-    [adapter],
+    [adapter, useLiveApi],
   );
 
-  const toggleLike = useCallback((postId: string) => {
-    setPosts((prev) =>
-      prev.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              isLiked: !post.isLiked,
-              likeCount: post.isLiked ? Math.max(0, post.likeCount - 1) : post.likeCount + 1,
-            }
-          : post,
-      ),
-    );
-  }, []);
+  const toggleLike = useCallback(
+    (postId: string) => {
+      setPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                isLiked: !post.isLiked,
+                likeCount: post.isLiked ? Math.max(0, post.likeCount - 1) : post.likeCount + 1,
+              }
+            : post,
+        ),
+      );
+      if (useLiveApi) {
+        void toggleLikeInApi(postId)
+          .then((res) => {
+            setPosts((prev) =>
+              prev.map((post) =>
+                post.id === postId
+                  ? { ...post, isLiked: res.isLiked, likeCount: res.likeCount }
+                  : post,
+              ),
+            );
+          })
+          .catch(() => {});
+      }
+    },
+    [useLiveApi],
+  );
 
-  const toggleSave = useCallback((postId: string) => {
-    setPosts((prev) =>
-      prev.map((post) => (post.id === postId ? { ...post, isSaved: !post.isSaved } : post)),
-    );
-  }, []);
+  const toggleSave = useCallback(
+    (postId: string) => {
+      setPosts((prev) =>
+        prev.map((post) => (post.id === postId ? { ...post, isSaved: !post.isSaved } : post)),
+      );
+      if (useLiveApi) {
+        void toggleSaveInApi(postId)
+          .then((res) => {
+            setPosts((prev) =>
+              prev.map((post) =>
+                post.id === postId ? { ...post, isSaved: res.isSaved } : post,
+              ),
+            );
+          })
+          .catch(() => {});
+      }
+    },
+    [useLiveApi],
+  );
 
   const incrementShare = useCallback((postId: string) => {
     setPosts((prev) =>
@@ -89,6 +147,24 @@ export function HomeFeedProvider({
 
   const addComment = useCallback(
     (postId: string, authorName: string, text: string, authorAvatarUrl?: string) => {
+      if (useLiveApi) {
+        void addCommentInApi(postId, text)
+          .then((createdComment) => {
+            setPosts((prev) =>
+              prev.map((post) =>
+                post.id === postId
+                  ? {
+                      ...post,
+                      commentCount: post.commentCount + 1,
+                      comments: [...post.comments, createdComment],
+                    }
+                  : post,
+              ),
+            );
+          })
+          .catch(() => {});
+        return;
+      }
       setPosts((prev) =>
         prev.map((post) =>
           post.id === postId
@@ -110,7 +186,7 @@ export function HomeFeedProvider({
         ),
       );
     },
-    [],
+    [useLiveApi],
   );
 
   const toggleJoinCommunity = useCallback((communityId: string) => {

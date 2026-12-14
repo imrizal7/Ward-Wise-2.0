@@ -38,7 +38,7 @@ const INITIAL_POSTS: FeedPost[] = [
       alt: 'Hillside highway road maintenance in Nepal',
       variant: 'compact-left',
       categoryLabel: 'Civic & Roads · Ward 4',
-      headline: 'Araniko Highway asphalt patching & retaining wall repair near Dhulikhel turnoff.',
+      headline: 'Dhulikhel Ward 4 asphalt patching & retaining wall repair near hospital turnoff.',
       summary:
         'Single-lane alternating traffic is active until 4:00 PM today. Expect 15-minute delays for buses and private vehicles.',
     },
@@ -48,7 +48,7 @@ const INITIAL_POSTS: FeedPost[] = [
     isLiked: false,
     isSaved: false,
     geminiSummary:
-      'Summary: Single-lane traffic near Dhulikhel turnoff on Araniko Highway until 4:00 PM today due to asphalt patching (~15 min delay).',
+      'Summary: Single-lane traffic near Dhulikhel hospital turnoff until 4:00 PM today due to asphalt patching (~15 min delay).',
     comments: [
       {
         id: 'c-1',
@@ -58,7 +58,7 @@ const INITIAL_POSTS: FeedPost[] = [
       },
       {
         id: 'c-2',
-        authorName: 'Sita Gurung',
+        authorName: 'Anjali Tamang',
         createdAtLabel: '25m',
         text: 'Traffic volunteers are also stationed near the hospital junction.',
       },

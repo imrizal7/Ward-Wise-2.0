@@ -7,7 +7,11 @@ from pathlib import Path
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=[
+            str(Path(__file__).resolve().parent.parent.parent / ".env"),
+            str(Path(__file__).resolve().parent.parent.parent / "backend" / ".env"),
+            ".env",
+        ],
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -57,11 +61,40 @@ class Settings(BaseSettings):
 
     # AI Usage & Limits
     AI_ENABLED: bool = True
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_MODEL_NAME: str = "gemini-3.8-flash"
     AI_DAILY_LIMIT_PER_USER: int = 50
     AI_FEATURE_LIMITS: dict = {"post_insight": 30, "notice_draft": 20}
 
     # Grievance Retention
     GRIEVANCE_RETENTION_DAYS: int = 365
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls,
+        init_settings,
+        env_settings,
+        dotenv_settings,
+        file_secret_settings,
+    ):
+        # In production environments, system environment variables take strict precedence.
+        # In development/test, allow local .env to override stale host user environment vars.
+        env_name = os.getenv("ENVIRONMENT", "development").lower()
+        if env_name == "production":
+            return (
+                init_settings,
+                env_settings,
+                dotenv_settings,
+                file_secret_settings,
+            )
+        return (
+            init_settings,
+            dotenv_settings,
+            env_settings,
+            file_secret_settings,
+        )
 
     @field_validator("DATABASE_URL", mode="before")
     def assemble_db_connection(cls, v: str) -> str:

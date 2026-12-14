@@ -117,7 +117,15 @@ export function AdminNoticeUploadPage() {
                 {ocrResult.job_id})
               </p>
             )}
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap gap-4">
+              {ocrResult?.draft_id && (
+                <Link
+                  to={`/admin/notices/${ocrResult.draft_id}`}
+                  className="text-xs font-semibold text-[#1E3D33] underline"
+                >
+                  Review & Edit Draft &rarr;
+                </Link>
+              )}
               <Link
                 to="/admin/notices"
                 className="text-xs font-semibold text-[#1E3D33] underline"

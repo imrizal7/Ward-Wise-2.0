@@ -21,6 +21,7 @@ export interface AttachedEvidence {
 }
 
 export interface GrievanceFormData {
+  title: string;
   category: string;
   authority: string;
   province: string;
@@ -31,6 +32,7 @@ export interface GrievanceFormData {
 }
 
 export interface GrievanceFormErrors {
+  title?: string;
   category?: string;
   authority?: string;
   province?: string;
@@ -38,6 +40,32 @@ export interface GrievanceFormErrors {
   ward?: string;
   description?: string;
   consentChecked?: string;
+}
+
+export interface GrievanceItem {
+  id: string;
+  owner_id?: string;
+  reference_number?: string | null;
+  title: string;
+  description: string;
+  category: string;
+  authority: string;
+  ward_number?: number | null;
+  status: string;
+  status_notes?: string | null;
+  attachments?: string[];
+  created_at: string;
+  updated_at?: string;
+  citizen_name?: string | null;
+}
+
+export interface GrievanceEvent {
+  id: string;
+  grievance_id: string;
+  actor_id: string;
+  action: string;
+  metadata_json?: Record<string, unknown> | null;
+  created_at: string;
 }
 
 export interface ChecklistItem {

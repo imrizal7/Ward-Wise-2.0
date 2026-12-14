@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
+import backend.app.models.registry  # noqa: F401
 from backend.app.api.v1.api import api_router, register_routers
 from backend.app.core.config import settings
 from backend.app.core.exceptions import AppException

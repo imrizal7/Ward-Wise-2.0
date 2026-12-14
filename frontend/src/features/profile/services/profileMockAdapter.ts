@@ -100,7 +100,7 @@ const PROFILES: Record<string, UserProfile> = {
         locationLabel: 'Dhulikhel',
         visibility: 'public',
         content:
-          'Araniko Highway asphalt patching & retaining wall repair near Dhulikhel turnoff.',
+          'Dhulikhel Ward 4 asphalt patching & retaining wall repair near hospital turnoff.',
         likeCount: 184,
         commentCount: 32,
         shareCount: 14,

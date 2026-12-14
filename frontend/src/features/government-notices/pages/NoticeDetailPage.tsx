@@ -1,5 +1,6 @@
-import React, { useMemo } from 'react';
-import { GovernmentNotice } from '../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import { GovernmentNotice, NoticeCategory, NoticePriority } from '../types';
 import { MOCK_GOVERNMENT_NOTICES } from '../mockData';
 import { NoticeDetailHeader } from '../components/NoticeDetailHeader';
 import { NoticeMetadataCard } from '../components/NoticeMetadataCard';
@@ -16,19 +17,104 @@ export interface NoticeDetailPageProps {
   onNavigateToNotice?: (noticeId: string) => void;
 }
 
+interface BackendPublishedNoticeDetail {
+  id: string;
+  title_nepali: string;
+  title_english?: string | null;
+  category: string;
+  ward_number?: number | null;
+  issuer: string;
+  published_date_ad?: string | null;
+  published_at: string;
+  summary_nepali?: string | null;
+  summary_english?: string | null;
+  priority: string;
+  original_document_id?: string | null;
+}
+
 export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
   noticeId,
-  allNotices = MOCK_GOVERNMENT_NOTICES,
+  allNotices,
   onNavigateBack,
   onNavigateToNotice,
 }) => {
+  const isLive = allNotices === undefined && Boolean(getStoredAccessToken());
+  const [liveNotice, setLiveNotice] = useState<GovernmentNotice | null>(null);
+  const [loading, setLoading] = useState(isLive && Boolean(noticeId));
+
+  useEffect(() => {
+    if (!isLive || !noticeId) return;
+    let cancelled = false;
+    setLoading(true);
+    void apiClient
+      .get<BackendPublishedNoticeDetail>(`/notices/${encodeURIComponent(noticeId)}`)
+      .then((row) => {
+        if (cancelled) return;
+        const validCats: NoticeCategory[] = [
+          'announcement',
+          'public-safety',
+          'education',
+          'health',
+          'infrastructure',
+          'local-administration',
+        ];
+        const category = (
+          validCats.includes(row.category as NoticeCategory) ? row.category : 'announcement'
+        ) as NoticeCategory;
+        const priority: NoticePriority =
+          row.priority === 'urgent'
+            ? 'urgent'
+            : row.priority === 'high' || row.priority === 'important'
+              ? 'important'
+              : 'normal';
+        setLiveNotice({
+          id: row.id,
+          referenceNumber: row.id.slice(0, 8).toUpperCase(),
+          title: row.title_english || row.title_nepali,
+          description:
+            row.summary_english || row.summary_nepali || 'Official municipal government notice.',
+          issuingAuthority: row.issuer,
+          category,
+          priority,
+          publishedDate: (row.published_date_ad || row.published_at).slice(0, 10),
+          wardNumber: row.ward_number ?? undefined,
+          location: row.ward_number ? `Ward ${row.ward_number}` : undefined,
+          attachmentsCount: row.original_document_id ? 1 : 0,
+          isDemo: false,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setLiveNotice(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLive, noticeId]);
+
+  const resolvedNotices = useMemo(
+    () => allNotices ?? (isLive ? (liveNotice ? [liveNotice] : []) : MOCK_GOVERNMENT_NOTICES),
+    [allNotices, isLive, liveNotice],
+  );
+
   // Resolve notice by noticeId or fallback to the first notice if no ID is passed (demo mode)
   const currentNotice = useMemo(() => {
+    if (isLive) return liveNotice;
     if (!noticeId) {
-      return allNotices[0] || null;
+      return resolvedNotices[0] || null;
     }
-    return allNotices.find((n) => n.id === noticeId) || null;
-  }, [noticeId, allNotices]);
+    return resolvedNotices.find((n) => n.id === noticeId) || null;
+  }, [isLive, liveNotice, noticeId, resolvedNotices]);
+
+  if (loading) {
+    return (
+      <div className="min-h-[40vh] flex items-center justify-center text-sm text-light-on-surface-variant">
+        Loading government notice...
+      </div>
+    );
+  }
 
   if (!currentNotice) {
     return (
@@ -72,7 +158,7 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
 
             <RelatedNotices
               currentNotice={currentNotice}
-              allNotices={allNotices}
+              allNotices={resolvedNotices}
               onSelectNotice={onNavigateToNotice}
             />
           </aside>

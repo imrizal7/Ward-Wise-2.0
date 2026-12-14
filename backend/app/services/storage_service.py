@@ -404,6 +404,11 @@ class StorageService:
     def signed_url(self, key: str, expiry_seconds: int = 300) -> str:
         return self.backend.signed_url(key, expiry_seconds=expiry_seconds)
 
+    def verify_signed_url(self, key: str, expires: int, sig: str) -> bool:
+        if hasattr(self.backend, "verify_signed_url"):
+            return self.backend.verify_signed_url(key, expires, sig)
+        return True
+
     async def cleanup_orphaned_uploads(self, older_than_hours: int = 24) -> int:
         """Delete orphaned uploads older than threshold."""
         if self.db is None:

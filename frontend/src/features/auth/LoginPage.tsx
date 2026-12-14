@@ -6,7 +6,11 @@ import { isAdminRole } from '@/types/auth';
 import { useAuth } from './auth-context';
 
 interface LocationState {
-  from?: { pathname?: string };
+  from?: {
+    pathname?: string;
+    search?: string;
+    hash?: string;
+  };
 }
 
 export function LoginPage() {
@@ -17,6 +21,7 @@ export function LoginPage() {
 
   const [emailOrUsername, setEmailOrUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -36,9 +41,11 @@ export function LoginPage() {
         password,
       });
 
-      const requestedPath = state?.from?.pathname;
+      const from = state?.from;
+      const requestedPath = from?.pathname;
       if (requestedPath && requestedPath !== ROUTES.login) {
-        navigate(requestedPath, { replace: true });
+        const target = `${requestedPath}${from.search ?? ''}${from.hash ?? ''}`;
+        navigate(target, { replace: true });
         return;
       }
 
@@ -52,7 +59,7 @@ export function LoginPage() {
 
   if (isAuthenticated && user) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center bg-[#FCFAF2] px-4 py-10">
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFAF2] px-4 py-10">
         <Card className="w-full max-w-md p-6 border border-[#E5E0D0] bg-white">
           <div className="space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#1E3D33]/10 px-3 py-1 text-xs font-semibold text-[#1E3D33]">
@@ -92,7 +99,7 @@ export function LoginPage() {
   const displayedError = formError ?? error;
 
   return (
-    <div className="min-h-[65vh] flex items-center justify-center bg-[#FCFAF2] px-4 py-10">
+    <div className="min-h-screen flex items-center justify-center bg-[#FCFAF2] px-4 py-10">
       <Card className="w-full max-w-md p-6 sm:p-8 border border-[#E5E0D0] bg-white shadow-sm">
         <div className="mb-6">
           <p className="text-xs font-semibold uppercase tracking-wider text-[#1E3D33]/75">
@@ -119,11 +126,24 @@ export function LoginPage() {
           <Input
             id="login-password"
             label="Password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Enter your password"
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide input' : 'Show input'}
+                title={showPassword ? 'Hide password' : 'Show password'}
+                className="p-1 text-[#5A6B64] hover:text-[#1E3D33] focus:outline-none"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {showPassword ? 'visibility_off' : 'visibility'}
+                </span>
+              </button>
+            }
             required
           />
 

@@ -16,7 +16,7 @@ const INITIAL_TRENDING: TrendingDiscussion[] = [
   {
     id: 'trend-1',
     topicLabel: 'Roads · Bagmati',
-    title: 'Araniko Highway Dhulikhel–Sanga widening schedule',
+    title: 'Dhulikhel Ward Road Maintenance & Widening Schedule',
     meta: '142 posts today · 48 Hello Sarkar links',
     category: 'civic-roads',
     province: 'Bagmati Province',
@@ -72,7 +72,7 @@ const INITIAL_POSTS: ExplorePost[] = [
     comments: [
       {
         id: 'exp-c1',
-        authorName: 'Sita Gurung',
+        authorName: 'Anjali Tamang',
         createdAtLabel: '1h ago',
         text: 'Helpful dataset for our winter transit study!',
       },

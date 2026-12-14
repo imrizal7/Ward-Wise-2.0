@@ -8,9 +8,9 @@ export interface HelloSarkarHeaderProps {
 }
 
 export const HelloSarkarHeader: React.FC<HelloSarkarHeaderProps> = ({
-  title = 'Prepare Grievance for Hello Sarkar',
-  subtitle = 'Civic handoff to the Government of Nepal official portal',
-  stepText = 'Step 2 of 2 · Review',
+  title = 'Hello Sarkar — Internal Civic Grievance System',
+  subtitle = 'Direct civic issue reporting and official tracking with your Ward Office',
+  stepText = 'Official Redressal',
   onBack,
 }) => {
   return (

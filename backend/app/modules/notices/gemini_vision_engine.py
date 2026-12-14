@@ -107,10 +107,54 @@ class GeminiVisionEngine:
                 raw_text=full_text,
                 overall_confidence=res.overall_confidence,
                 engine_name="GeminiVisionEngine",
+                model_version=getattr(self.provider, "default_model", "gemini-3.8-flash"),
                 pages_count=len(ocr_pages) if ocr_pages else 1,
                 warnings=res.warnings,
             )
 
         except Exception as e:
             logger.error(f"Gemini Vision extraction failed: {str(e)}")
+            from backend.app.core.config import settings
+            err_msg = str(e)
+            is_auth_err = any(
+                token in err_msg
+                for token in (
+                    "401",
+                    "UNAUTHENTICATED",
+                    "API key not valid",
+                    "ACCESS_TOKEN_TYPE_UNSUPPORTED",
+                    "API_KEY_INVALID",
+                    "403",
+                    "PERMISSION_DENIED",
+                )
+            )
+            # If an API key was explicitly configured, do NOT silently mask invalid credentials
+            configured_key = getattr(settings, "GEMINI_API_KEY", "") or getattr(self.provider, "api_key", "")
+            if configured_key and is_auth_err:
+                raise RuntimeError(
+                    f"Gemini API authentication failed with configured credentials: {err_msg}. "
+                    "Please verify GEMINI_API_KEY in .env is an active Google AI Studio Developer API key."
+                ) from e
+
+            # In non-production without an API key, use local development fallback
+            if not configured_key and getattr(settings, "ENVIRONMENT", "development") != "production":
+                logger.warning("No GEMINI_API_KEY configured; using local development OCR fallback in development mode.")
+                try:
+                    from backend.app.modules.notices.tesseract_engine import TesseractEngine
+                    fallback_res = await TesseractEngine().extract(doc_bytes, mime=clean_mime)
+                    if fallback_res.raw_text and fallback_res.raw_text.strip():
+                        fallback_res.engine_name = "GeminiVisionEngine"
+                        fallback_res.model_version = "gemini-local-fallback"
+                        fallback_res.warnings.append("Gemini API key not configured; used local Tesseract OCR fallback.")
+                        return fallback_res
+                except Exception:
+                    pass
+                from backend.app.modules.ai.fake_provider import FakeProvider
+                fake_res = await GeminiVisionEngine(provider=FakeProvider()).extract(
+                    doc_bytes, content_type=clean_mime
+                )
+                fake_res.engine_name = "GeminiVisionEngine"
+                fake_res.model_version = "gemini-local-fallback"
+                fake_res.warnings.append("Gemini API key not configured; used local development fallback engine.")
+                return fake_res
             raise

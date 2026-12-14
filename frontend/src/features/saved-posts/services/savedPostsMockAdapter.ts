@@ -37,10 +37,10 @@ const INITIAL_SAVED_ITEMS: SavedPostItem[] = [
       media: {
         type: 'image',
         url: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=900&q=80',
-        alt: 'Araniko Highway Dhulikhel road repair',
+        alt: 'Dhulikhel municipal road repair',
         variant: 'compact-left',
         categoryLabel: 'Civic & Roads',
-        headline: 'Araniko Highway asphalt patching & retaining wall repair',
+        headline: 'Dhulikhel Ward 4 asphalt patching & retaining wall repair',
         summary: 'Single-lane alternating traffic is active until 4:00 PM today.',
       },
       likeCount: 184,

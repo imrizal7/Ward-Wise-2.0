@@ -249,13 +249,23 @@ class NoticeService:
             raw_text = extraction.raw_text
             model_ver = extraction.extractor_version
 
+        if isinstance(extraction, dict):
+            ai_prov = extraction.get("ai_provider") or "gemini"
+        else:
+            ai_prov = getattr(extraction, "ai_provider", None) or getattr(extraction, "engine_name", None) or "gemini"
+        if any(w for w in extraction_warnings if "fallback" in w.lower() or "local" in w.lower()):
+            if "tesseract" in ai_prov.lower() or any("tesseract" in w.lower() for w in extraction_warnings):
+                ai_prov = "local_tesseract"
+            else:
+                ai_prov = "local_fallback"
+
         record = ExtractionResult(
             document_id=doc.id,
             raw_ocr_text=raw_text,
             extracted_fields=extracted_fields,
             confidence_scores=confidence_scores,
             extraction_warnings=extraction_warnings,
-            ai_provider="gemini",
+            ai_provider=ai_prov,
             model_version=model_ver,
         )
         db.add(record)

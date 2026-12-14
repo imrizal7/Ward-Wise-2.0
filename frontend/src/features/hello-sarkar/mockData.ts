@@ -9,20 +9,20 @@ import { HelloSarkarInitialData } from './types';
  */
 
 export const mockHelloSarkarData: HelloSarkarInitialData = {
-  postId: 'post-araniko-401',
+  postId: 'post-dhulikhel-401',
   sourcePost: {
-    id: 'post-araniko-401',
+    id: 'post-dhulikhel-401',
     authorName: 'Ramesh Adhikari',
     authorAvatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
     communityName: 'Dhulikhel Community',
     timestamp: '1h',
     locationTag: 'Dhulikhel Ward 4',
-    content: 'Fresh asphalt patching and retaining wall repair started along the Araniko Highway stretch near Dhulikhel Hospital turnoff this morning. Expect 15-minute single-lane delays until 4:00 PM.',
+    content: 'Fresh asphalt patching and retaining wall repair started along the municipal road stretch near Dhulikhel Hospital turnoff this morning. Expect 15-minute single-lane delays until 4:00 PM.',
   },
   evidence: {
-    fileName: 'araniko_highway_ward4.jpg',
+    fileName: 'dhulikhel_road_ward4.jpg',
     imageUrl: 'https://images.unsplash.com/photo-1541888946425-d0fbb18615f8?w=800&auto=format&fit=crop&q=80',
-    altText: 'Road condition evidence along Araniko Highway',
+    altText: 'Road condition evidence in Dhulikhel Ward 4',
     sourceLabel: 'Included from Dhulikhel Community post',
   },
   categories: [
@@ -41,6 +41,7 @@ export const mockHelloSarkarData: HelloSarkarInitialData = {
     'Nepal Electricity Authority (Dhulikhel Distribution Center)',
   ],
   defaultValues: {
+    title: 'Road & Retaining Wall Repair Required',
     category: 'Roads & Public Infrastructure',
     authority: 'Department of Roads / Dhulikhel Municipality',
     province: 'Bagmati Province',

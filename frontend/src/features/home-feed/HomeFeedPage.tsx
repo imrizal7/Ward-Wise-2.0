@@ -13,9 +13,10 @@ import type { FeedTab } from './types';
 export interface HomeFeedPageProps {
   currentUser: UserSummary;
   initialTab?: FeedTab;
+  isAdmin?: boolean;
 }
 
-export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
+export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeFeedPageProps) {
   const navigate = useNavigate();
   const {
     posts,
@@ -36,6 +37,7 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [expandedGemini, setExpandedGemini] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [sourceMode, setSourceMode] = useState<'all' | 'notices'>('all');
 
   useEffect(() => {
     if (initialTab) {
@@ -46,7 +48,10 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
   const filteredPosts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return posts.filter((post) => {
-      if (activeTab === 'following' && !post.isFollowingAuthor) {
+      if (sourceMode === 'notices' && post.media?.categoryLabel !== 'Official Government Notice') {
+        return false;
+      }
+      if (!isAdmin && activeTab === 'following' && !post.isFollowingAuthor) {
         return false;
       }
       if (!query) return true;
@@ -63,7 +68,7 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [posts, activeTab, searchQuery]);
+  }, [posts, activeTab, searchQuery, sourceMode, isAdmin]);
 
   const handleToggleComments = (post: PostData) => {
     setExpandedComments((prev) => ({ ...prev, [post.id]: !prev[post.id] }));
@@ -113,16 +118,23 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
         onTabChange={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        sourceMode={sourceMode}
+        onSourceModeChange={setSourceMode}
+        isAdmin={isAdmin}
       />
 
-      <PostComposer
-        currentUser={currentUser}
-        onCreatePost={(input) => {
-          createPost(input, currentUser.name, currentUser.avatarUrl);
-          setStatusMessage('Post added to the feed for this session.');
-        }}
-        onSubmitHelloSarkar={() => navigate(ROUTES.helloSarkar)}
-      />
+      {!isAdmin ? (
+        <PostComposer
+          currentUser={currentUser}
+          onCreatePost={(input) => {
+            createPost(input, currentUser.name, currentUser.avatarUrl);
+            setStatusMessage('Post published to the feed.');
+          }}
+          onSubmitHelloSarkar={(draftContent) =>
+            navigate(ROUTES.helloSarkar, { state: { draftContent } })
+          }
+        />
+      ) : null}
 
       {statusMessage ? (
         <Card
@@ -207,7 +219,7 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
                           </span>
                           <button
                             type="button"
-                            onClick={() => navigate(ROUTES.geminiInsights)}
+                            onClick={() => navigate(`${ROUTES.geminiInsights}/${post.id}`)}
                             className="font-label text-label-xs text-light-primary dark:text-dark-primary hover:underline"
                           >
                             Open Insights &gt;

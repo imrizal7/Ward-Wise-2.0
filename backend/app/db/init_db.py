@@ -1,5 +1,6 @@
 import asyncio
 from sqlalchemy import select
+import backend.app.models.registry  # noqa: F401 - register all SQLAlchemy mappers
 from backend.app.core.security import get_password_hash
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.models.post import Post, PostScope, PostVisibility

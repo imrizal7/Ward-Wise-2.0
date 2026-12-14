@@ -104,6 +104,8 @@ export interface NoticeProcessOcrResponse {
   job_id: string;
   document_id: string;
   status: string;
+  extraction_id?: string | null;
+  draft_id?: string | null;
 }
 
 export interface GovernmentNoticeItem {
