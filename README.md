@@ -298,10 +298,9 @@ WardWise 2.0 is collaboratively developed by:
 
 ### Original Project
 
-Built upon the original [WardWise repository](https://github.com/sakshyam-hola/WardWise-).
+Built as updated version of the original [WardWise repository](https://github.com/sakshyam-hola/WardWise-).
 
 ---
 
 *Building more accessible, transparent, and intelligent local governance through technology.*
 
-*Building more accessible, transparent, and intelligent local governance through technology.*
