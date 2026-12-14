@@ -3,13 +3,17 @@ import React from 'react';
 interface NoticeAttachmentListProps {
   attachmentsCount?: number;
   referenceNumber: string;
+  documentUrl?: string;
+  documentFilename?: string;
 }
 
 export const NoticeAttachmentList: React.FC<NoticeAttachmentListProps> = ({
   attachmentsCount = 0,
   referenceNumber,
+  documentUrl,
+  documentFilename,
 }) => {
-  if (attachmentsCount === 0) {
+  if (attachmentsCount === 0 && !documentUrl) {
     return (
       <section aria-labelledby="attachments-heading" className="bg-light-surface-container rounded-lg border border-light-outline p-5 shadow-sm space-y-2">
         <h3 id="attachments-heading" className="text-title-md font-body font-semibold text-light-on-surface">
@@ -63,10 +67,52 @@ export const NoticeAttachmentList: React.FC<NoticeAttachmentListProps> = ({
       </div>
 
       <p className="text-label-xs text-light-on-surface-variant">
-        The following documentation was released alongside this municipal notification. In this demonstration environment, download links represent archived records.
+        {documentUrl
+          ? 'The official government document uploaded and verified for this publication.'
+          : 'The following documentation was released alongside this municipal notification.'}
       </p>
 
-      <ul className="space-y-2">
+      {documentUrl ? (
+        <ul className="space-y-2">
+          <li className="flex items-center justify-between p-3 rounded bg-light-surface border border-light-outline text-body-sm hover:border-light-primary/40 transition-colors">
+            <div className="flex items-center gap-3 min-w-0 pr-2">
+              <div className="p-2 rounded bg-light-primary-container text-light-primary shrink-0">
+                <span className="material-symbols-outlined text-[20px]">
+                  {documentUrl.toLowerCase().includes('.pdf') ? 'picture_as_pdf' : 'image'}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <p className="font-medium text-light-on-surface truncate text-label-md">
+                  {documentFilename || `Official_Notice_${referenceNumber}.pdf`}
+                </p>
+                <p className="text-label-xs text-light-on-surface-variant font-mono">
+                  Verified Government Record · Available for review
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={documentUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 text-xs font-semibold rounded bg-light-primary text-light-on-primary hover:opacity-90 flex items-center gap-1 transition-opacity"
+              >
+                <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+                Open Document
+              </a>
+              <a
+                href={documentUrl}
+                download
+                className="px-3 py-1.5 text-xs font-semibold rounded border border-light-outline text-light-on-surface hover:bg-light-surface-hover flex items-center gap-1 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[14px]">download</span>
+                Download
+              </a>
+            </div>
+          </li>
+        </ul>
+      ) : (
+        <ul className="space-y-2">
         {demoFiles.map((file) => (
           <li
             key={file.id}
@@ -111,6 +157,7 @@ export const NoticeAttachmentList: React.FC<NoticeAttachmentListProps> = ({
           </li>
         ))}
       </ul>
+      )}
     </section>
   );
 };

@@ -4,6 +4,7 @@ import { cn } from '@/lib/cn';
 import type { PostData, PostOverflowAction, PostVisibility, UserSummary } from '@/types/common';
 import { Card } from './Card';
 import { IconButton } from './IconButton';
+import { ImageLightbox } from './ImageLightbox';
 import { Input } from './Input';
 import { UserAvatar } from './UserAvatar';
 
@@ -15,6 +16,7 @@ export interface PostCardProps {
   onCommentSubmit?: (post: PostData, commentText: string) => void;
   onShare?: (post: PostData) => void;
   onSave?: (post: PostData) => void;
+  onDelete?: (post: PostData) => void;
   overflowActions?: PostOverflowAction[];
   headerBadge?: ReactNode;
   extraActions?: ReactNode;
@@ -37,6 +39,7 @@ export function PostCard({
   onCommentSubmit,
   onShare,
   onSave,
+  onDelete,
   overflowActions,
   headerBadge,
   extraActions,
@@ -46,6 +49,7 @@ export function PostCard({
 }: PostCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [commentText, setCommentText] = useState('');
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,6 +73,12 @@ export function PostCard({
     };
   }, [menuOpen]);
 
+  const isAuthor = Boolean(
+    currentUser &&
+      (post.author.id === currentUser.id || post.author.name === currentUser.name),
+  );
+  const isGovNotice = post.sourceType === 'government_notice';
+
   const defaultOverflowActions: PostOverflowAction[] = [
     ...(onSave
       ? [
@@ -77,6 +87,17 @@ export function PostCard({
             label: post.isSaved ? 'Remove from Saved' : 'Save Post',
             icon: 'bookmark',
             onSelect: onSave,
+          },
+        ]
+      : []),
+    ...(onDelete && isAuthor && !isGovNotice
+      ? [
+          {
+            id: 'delete-post',
+            label: 'Delete Post',
+            icon: 'delete',
+            tone: 'danger' as const,
+            onSelect: onDelete,
           },
         ]
       : []),
@@ -216,8 +237,54 @@ export function PostCard({
       </p>
 
       {/* Optional Media */}
-      {post.media ? (
-        post.media.variant === 'compact-left' ? (
+      {post.media ? (() => {
+        const isPdf =
+          post.media.type === 'pdf' ||
+          post.media.url.toLowerCase().endsWith('.pdf') ||
+          post.media.url.toLowerCase().includes('.pdf');
+        const pdfFileName =
+          post.media.url.split('/').pop()?.split('?')[0] || 'Notice_Document.pdf';
+
+        if (isPdf) {
+          return (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-sm p-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-lg">
+              <div className="flex items-center gap-md min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-red-100 dark:bg-red-950/40 text-red-600 flex items-center justify-center shrink-0">
+                  <span className="material-symbols-outlined text-[24px]">picture_as_pdf</span>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {pdfFileName}
+                  </p>
+                  <p className="text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Official Government Notice Document (PDF)
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-xs shrink-0 self-end sm:self-auto">
+                <a
+                  href={post.media.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1.5 text-xs font-medium rounded-md bg-light-primary text-light-on-primary hover:opacity-90 flex items-center gap-1 transition-opacity"
+                >
+                  <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+                  Open Document
+                </a>
+                <a
+                  href={post.media.url}
+                  download
+                  className="px-3 py-1.5 text-xs font-medium rounded-md border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-hover dark:hover:bg-dark-surface-hover flex items-center gap-1 transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[14px]">download</span>
+                  Download
+                </a>
+              </div>
+            </div>
+          );
+        }
+
+        return post.media.variant === 'compact-left' ? (
           <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-md items-center bg-light-surface-hover/70 dark:bg-dark-surface-hover border border-light-outline dark:border-dark-outline rounded p-sm">
             {post.media.type === 'video' ? (
               <video
@@ -226,11 +293,17 @@ export function PostCard({
                 className="w-full h-36 object-cover rounded border border-light-outline dark:border-dark-outline"
               />
             ) : (
-              <img
-                src={post.media.url}
-                alt={post.media.alt}
-                className="w-full h-36 object-cover rounded border border-light-outline dark:border-dark-outline"
-              />
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="w-full h-36 relative block group text-left cursor-zoom-in rounded overflow-hidden"
+              >
+                <img
+                  src={post.media.url}
+                  alt={post.media.alt}
+                  className="w-full h-full object-cover rounded border border-light-outline dark:border-dark-outline group-hover:opacity-90 transition-opacity"
+                />
+              </button>
             )}
             <div className="min-w-0 flex flex-col gap-xs">
               {post.media.categoryLabel ? (
@@ -255,15 +328,25 @@ export function PostCard({
             {post.media.type === 'video' ? (
               <video src={post.media.url} controls className="w-full max-h-80 object-cover" />
             ) : (
-              <img
-                src={post.media.url}
-                alt={post.media.alt}
-                className="w-full h-56 object-cover"
-              />
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="w-full relative block group text-left cursor-zoom-in"
+              >
+                <img
+                  src={post.media.url}
+                  alt={post.media.alt}
+                  className="w-full max-h-96 object-cover group-hover:opacity-95 transition-opacity"
+                />
+                <span className="absolute bottom-2 right-2 bg-black/60 text-white text-[11px] px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shadow">
+                  <span className="material-symbols-outlined text-[14px]">zoom_in</span>
+                  Click to enlarge
+                </span>
+              </button>
             )}
           </div>
-        )
-      ) : null}
+        );
+      })() : null}
 
       {/* Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-sm pt-xs border-t border-light-outline dark:border-dark-outline">
@@ -373,6 +456,15 @@ export function PostCard({
             containerClassName="flex-1"
           />
         </form>
+      ) : null}
+
+      {/* Lightbox Modal for Full-Size Media Preview */}
+      {post.media?.url ? (
+        <ImageLightbox
+          src={lightboxOpen ? post.media.url : null}
+          alt={post.media.alt ?? 'Post media attachment'}
+          onClose={() => setLightboxOpen(false)}
+        />
       ) : null}
     </Card>
   );

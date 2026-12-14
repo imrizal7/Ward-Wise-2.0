@@ -70,6 +70,19 @@ class Settings(BaseSettings):
     # Grievance Retention
     GRIEVANCE_RETENTION_DAYS: int = 365
 
+    # Email & OTP Settings
+    EMAIL_FROM: str = "noreply@wardwise.gov.np"
+    EMAIL_FROM_NAME: str = "WardWise 2.0"
+    RESEND_API_KEY: str = ""
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_TLS: bool = True
+    OTP_EXPIRE_MINUTES: int = 10
+    OTP_COOLDOWN_SECONDS: int = 60
+    OTP_MAX_ATTEMPTS: int = 5
+
     @classmethod
     def settings_customise_sources(
         cls,

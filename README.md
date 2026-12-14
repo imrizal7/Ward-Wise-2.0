@@ -17,10 +17,15 @@ The platform aims to make local governance more accessible, transparent, and eff
 - Organized presentation of public information.
 
 ### 🤖 Gemini-Powered Civic Intelligence
-- **Gemini Insights:** AI-powered analysis and insights associated with individual notices.
-- **Hello Sarkar:** AI-assisted civic information and citizen support experience.
-- AI-powered assistance for understanding public notices.
-- Integration with Google's Gemini AI services.
+- **Gemini 3.8 Flash Multimodal OCR:** Genuine Nepali government tender and notice OCR, 9-field structured extraction, Nepali-to-English translation, and one-click editable announcement drafting.
+- **Image-to-Grievance AI Intelligence:** Citizens can upload a photo of road damage, waste, or broken public infrastructure; Gemini 3.8 Flash analyzes the image to suggest title, description, and municipal category with confidence scoring.
+- **Hello Sarkar (Option A Internal Workflow):** Complete grievance lifecycle tracking from citizen submission, image attachments, official review, status updates, citizen notifications, to resolution audit logs.
+
+### 🛡️ Enterprise Security & Citizen Authentication
+- **8-Digit Secure Email OTP Verification:** Cryptographically secure self-registration with live 60-second cooldown protection and attempt limiting.
+- **Password Reset Flow:** 8-digit email OTP password recovery with session revocation and token versioning.
+- **Email Delivery Service Abstraction:** Real-time console and JSONL developer outbox capture for zero-config offline evaluation, alongside Resend API and SMTP support.
+- **Accessible Lightbox Modal:** Full-resolution modal viewer with ESC key closing, dark blur backdrop, and direct attachment download for public documents and citizen grievance photos.
 
 ### 🏘️ Citizen Engagement
 - Digital access to civic information.

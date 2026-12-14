@@ -370,6 +370,14 @@ class PostService:
     ) -> None:
         """Soft delete post."""
         post = await self.get_by_id(db, post_id)
+
+        # Protect official government notices from deletion by non-admins
+        if post.source_type == PostSourceType.GOVERNMENT_NOTICE and user.role not in (
+            UserRole.SUPER_ADMIN,
+            UserRole.MUNICIPALITY_ADMIN,
+        ):
+            raise ForbiddenException("Official government notices cannot be deleted.")
+
         if (
             not is_moderator
             and post.author_id != user.id

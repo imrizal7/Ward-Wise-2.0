@@ -30,6 +30,8 @@ interface BackendPublishedNoticeDetail {
   summary_english?: string | null;
   priority: string;
   original_document_id?: string | null;
+  document_url?: string | null;
+  document_filename?: string | null;
 }
 
 export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
@@ -79,7 +81,9 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
           publishedDate: (row.published_date_ad || row.published_at).slice(0, 10),
           wardNumber: row.ward_number ?? undefined,
           location: row.ward_number ? `Ward ${row.ward_number}` : undefined,
-          attachmentsCount: row.original_document_id ? 1 : 0,
+          attachmentsCount: row.document_url || row.original_document_id ? 1 : 0,
+          documentUrl: row.document_url ?? undefined,
+          documentFilename: row.document_filename ?? undefined,
           isDemo: false,
         });
       })
@@ -144,6 +148,8 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
             <NoticeAttachmentList
               attachmentsCount={currentNotice.attachmentsCount}
               referenceNumber={currentNotice.referenceNumber}
+              documentUrl={currentNotice.documentUrl}
+              documentFilename={currentNotice.documentFilename}
             />
 
             <NoticeShareActions

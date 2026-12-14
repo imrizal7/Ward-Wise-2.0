@@ -100,6 +100,33 @@ class PasswordResetConfirm(BaseModel):
     new_password: str = Field(..., min_length=8, max_length=100)
 
 
+class VerifyOtpRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=10)
+    purpose: Optional[str] = "registration"
+
+
+class ResendOtpRequest(BaseModel):
+    email: EmailStr
+    purpose: Optional[str] = "registration"
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordWithOtpRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., min_length=6, max_length=10)
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+
+class OtpResponse(BaseModel):
+    message: str
+    email: str
+    expires_in_seconds: int = 600
+
+
 class TokenPair(BaseModel):
     access_token: str
     refresh_token: str

@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { apiClient } from '@/services/apiClient';
 import { GrievanceFormData, GrievanceFormErrors, AttachedEvidence } from '../types';
 import { EvidenceAttachmentCard } from './EvidenceAttachmentCard';
 import { GrievanceActionFooter } from './GrievanceActionFooter';
@@ -24,6 +25,14 @@ export const GrievanceForm: React.FC<GrievanceFormProps> = ({
   const [errors, setErrors] = useState<GrievanceFormErrors>({});
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [aiSuggestion, setAiSuggestion] = useState<{
+    suggested_title: string;
+    suggested_description: string;
+    suggested_category: string;
+    confidence: number;
+    provider: string;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const validateForm = (): boolean => {
@@ -91,10 +100,45 @@ export const GrievanceForm: React.FC<GrievanceFormProps> = ({
     setSelectedFile(file);
     const url = URL.createObjectURL(file);
     setFilePreviewUrl(url);
+
+    // Automatically trigger Gemini 3.8 Flash analysis
+    void analyzeImageWithAi(file);
+  };
+
+  const analyzeImageWithAi = async (file: File) => {
+    setIsAnalyzing(true);
+    try {
+      const uploadBody = new FormData();
+      uploadBody.append('file', file);
+      const result = await apiClient.post<{
+        suggested_title: string;
+        suggested_description: string;
+        suggested_category: string;
+        confidence: number;
+        provider: string;
+      }>('/hello-sarkar/analyze-image', uploadBody);
+
+      setAiSuggestion(result);
+
+      // Pre-fill form fields if not already typed by citizen
+      setFormData((prev) => ({
+        ...prev,
+        title: prev.title.trim() ? prev.title : result.suggested_title,
+        description: prev.description.trim() ? prev.description : result.suggested_description,
+        category: categories.includes(result.suggested_category)
+          ? result.suggested_category
+          : prev.category,
+      }));
+    } catch {
+      // Graceful fallback if analysis cannot be completed
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
   const handleRemoveFile = () => {
     setSelectedFile(null);
+    setAiSuggestion(null);
     if (filePreviewUrl) {
       URL.revokeObjectURL(filePreviewUrl);
       setFilePreviewUrl(null);
@@ -114,6 +158,52 @@ export const GrievanceForm: React.FC<GrievanceFormProps> = ({
   return (
     <section className="bg-light-surface-container border border-light-outline rounded shadow-sm p-lg">
       <form onSubmit={handleSubmit} className="flex flex-col gap-md">
+        {/* AI Analysis Status & Suggestion Banner */}
+        {isAnalyzing && (
+          <div className="rounded-lg border border-light-primary/30 bg-light-primary-container/20 p-md flex items-center gap-sm animate-pulse">
+            <span className="material-symbols-outlined text-light-primary text-[20px] animate-spin">
+              progress_activity
+            </span>
+            <span className="text-xs font-medium text-light-primary">
+              Analyzing photographic evidence with Gemini 3.8 Flash intelligence...
+            </span>
+          </div>
+        )}
+
+        {aiSuggestion && !isAnalyzing && (
+          <div className="rounded-lg border border-light-primary/30 bg-light-primary-container/20 p-md flex flex-col sm:flex-row sm:items-center justify-between gap-sm">
+            <div className="flex items-start gap-sm">
+              <span className="material-symbols-outlined text-light-primary text-[20px] mt-0.5">
+                auto_awesome
+              </span>
+              <div className="text-xs text-light-on-surface">
+                <p className="font-bold text-light-primary">
+                  AI Suggestion Ready (Gemini 3.8 Flash · {Math.round(aiSuggestion.confidence * 100)}% confidence)
+                </p>
+                <p className="text-light-on-surface-variant mt-0.5">
+                  Suggested: <strong>{aiSuggestion.suggested_title}</strong> ({aiSuggestion.suggested_category})
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFormData((prev) => ({
+                  ...prev,
+                  title: aiSuggestion.suggested_title,
+                  description: aiSuggestion.suggested_description,
+                  category: categories.includes(aiSuggestion.suggested_category)
+                    ? aiSuggestion.suggested_category
+                    : prev.category,
+                }));
+              }}
+              className="text-xs font-semibold text-light-primary hover:underline self-end sm:self-auto"
+            >
+              Apply Suggestions
+            </button>
+          </div>
+        )}
+
         {/* Title Field */}
         <label className="flex flex-col gap-xs">
           <span className="font-label text-label-md text-light-on-surface">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card } from '@/components/common';
+import { Button, Card, ImageLightbox } from '@/components/common';
 import { useAuth } from '@/features/auth';
 import {
   listOfficialGrievanceQueue,
@@ -28,6 +28,7 @@ export function AdminGrievanceQueuePage() {
 
   // Inspection & Response Modal state
   const [selectedGrievance, setSelectedGrievance] = useState<OfficialGrievanceItem | null>(null);
+  const [activeLightboxUrl, setActiveLightboxUrl] = useState<string | null>(null);
   const [modalStatus, setModalStatus] = useState<string>('under_review');
   const [modalNotes, setModalNotes] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
@@ -472,12 +473,11 @@ export function AdminGrievanceQueuePage() {
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {selectedGrievance.attachments.map((url, idx) => (
-                    <a
+                    <button
                       key={idx}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group relative block"
+                      type="button"
+                      onClick={() => setActiveLightboxUrl(url)}
+                      className="group relative block text-left focus:outline-none focus:ring-2 focus:ring-[#1E3D33] rounded-lg"
                     >
                       <img
                         src={url}
@@ -485,10 +485,10 @@ export function AdminGrievanceQueuePage() {
                         className="h-28 w-40 object-cover rounded-lg border border-[#E5E0D0] group-hover:opacity-90"
                       />
                       <span className="absolute bottom-1 right-1 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1">
-                        <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                        <span className="material-symbols-outlined text-[12px]">zoom_in</span>
                         Enlarge
                       </span>
-                    </a>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -590,6 +590,13 @@ export function AdminGrievanceQueuePage() {
           </div>
         </div>
       )}
+
+      {/* Reusable Evidence Lightbox Modal */}
+      <ImageLightbox
+        src={activeLightboxUrl}
+        alt="Citizen grievance evidence"
+        onClose={() => setActiveLightboxUrl(null)}
+      />
     </AdminLayout>
   );
 }

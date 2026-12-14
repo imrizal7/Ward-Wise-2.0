@@ -560,7 +560,7 @@ async def get_notice(
     """Get a single government notice by ID."""
     from sqlalchemy import select
     from backend.app.core.exceptions import NotFoundException
-    from backend.app.modules.notices.models import GovernmentNotice
+    from backend.app.modules.notices.models import GovernmentNotice, NoticeDocument
 
     res = await db.execute(
         select(GovernmentNotice).where(GovernmentNotice.id == notice_id, GovernmentNotice.is_deleted == False)
@@ -568,7 +568,15 @@ async def get_notice(
     notice = res.scalar_one_or_none()
     if not notice:
         raise NotFoundException("Notice not found")
-    return GovernmentNoticeResponse.model_validate(notice)
+    resp = GovernmentNoticeResponse.model_validate(notice)
+    if notice.original_document_id:
+        doc_res = await db.execute(select(NoticeDocument).where(NoticeDocument.id == notice.original_document_id))
+        doc = doc_res.scalar_one_or_none()
+        if doc and doc.storage_path:
+            url = doc.storage_path if (doc.storage_path.startswith("/") or doc.storage_path.startswith("http")) else f"/{doc.storage_path}"
+            resp.document_url = url
+            resp.document_filename = doc.filename
+    return resp
 
 
 @router.get("/{notice_id}/document")

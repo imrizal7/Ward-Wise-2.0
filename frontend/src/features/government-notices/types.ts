@@ -28,6 +28,8 @@ export interface GovernmentNotice {
   wardNumber?: number;
   location?: string;
   attachmentsCount?: number;
+  documentUrl?: string;
+  documentFilename?: string;
   isDemo: boolean;
   contactEmail?: string;
   contactPhone?: string;

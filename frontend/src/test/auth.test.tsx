@@ -335,4 +335,65 @@ describe('Frontend Authentication & Admin Route Protection', () => {
       expect(screen.getByRole('heading', { name: /explore/i })).toBeInTheDocument();
     });
   });
+
+  it('supports citizen registration and 8-digit OTP verification flow', async () => {
+    window.history.pushState({}, '', '/login');
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+
+    // 1. Switch to Register mode
+    fireEvent.click(screen.getByRole('button', { name: /register as citizen/i }));
+    expect(await screen.findByRole('heading', { name: /citizen registration/i })).toBeInTheDocument();
+
+    // 2. Fill registration fields
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Bikash Rai' } });
+    fireEvent.change(screen.getByLabelText(/email address/i), { target: { value: 'bikash@wardwise.np' } });
+    fireEvent.change(screen.getByLabelText(/^username/i), { target: { value: 'bikash_rai' } });
+    fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'Password123!' } });
+
+    // Mock register response
+    mockNextAuthResponse(
+      jsonResponse({
+        access_token: 'temp-token',
+        token_type: 'bearer',
+        user: makeUser({
+          id: 'user-bikash',
+          email: 'bikash@wardwise.np',
+          username: 'bikash_rai',
+          full_name: 'Bikash Rai',
+          is_verified: false,
+        }),
+      }, 201),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /register & receive code/i }));
+
+    // 3. Verify OTP view appears
+    expect(await screen.findByRole('heading', { name: /verify your email/i })).toBeInTheDocument();
+    expect(screen.getByText(/account created! an 8-digit verification code has been dispatched/i)).toBeInTheDocument();
+
+    // 4. Enter 8-digit OTP and submit
+    fireEvent.change(screen.getByLabelText(/8-digit verification code/i), { target: { value: '12345678' } });
+
+    mockNextAuthResponse(
+      jsonResponse({
+        access_token: 'verified-token',
+        token_type: 'bearer',
+        user: makeUser({
+          id: 'user-bikash',
+          email: 'bikash@wardwise.np',
+          username: 'bikash_rai',
+          full_name: 'Bikash Rai',
+          is_verified: true,
+        }),
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /verify & continue/i }));
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/');
+    });
+  });
 });

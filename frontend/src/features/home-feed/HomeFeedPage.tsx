@@ -28,6 +28,7 @@ export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeF
     setSearchQuery,
     reload,
     createPost,
+    deletePost,
     toggleLike,
     toggleSave,
     incrementShare,
@@ -38,6 +39,8 @@ export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeF
   const [expandedGemini, setExpandedGemini] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [sourceMode, setSourceMode] = useState<'all' | 'notices'>('all');
+  const [postToDelete, setPostToDelete] = useState<PostData | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -187,6 +190,7 @@ export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeF
               onLike={(target) => toggleLike(target.id)}
               onSave={(target) => toggleSave(target.id)}
               onShare={handleShare}
+              onDelete={() => setPostToDelete(post)}
               onCommentClick={handleToggleComments}
               onCommentSubmit={(target, text) => {
                 addComment(target.id, currentUser.name, text, currentUser.avatarUrl);
@@ -274,6 +278,56 @@ export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeF
           );
         })
       )}
+
+      {/* Delete Confirmation Modal */}
+      {postToDelete ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-xl p-6 max-w-md w-full shadow-xl space-y-4">
+            <div className="flex items-center gap-3 text-red-600">
+              <span className="material-symbols-outlined text-[28px]">delete_forever</span>
+              <h3 className="font-title text-title-md font-bold text-light-on-surface dark:text-dark-on-surface">
+                Delete Post
+              </h3>
+            </div>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
+              Are you sure you want to delete this post? This action will remove the post from all public and ward feeds.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setPostToDelete(null)}
+                className="px-4 py-2 rounded-lg border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-hover dark:hover:bg-dark-surface-hover"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={async () => {
+                  setIsDeleting(true);
+                  try {
+                    await deletePost(postToDelete.id);
+                    setStatusMessage('Post deleted successfully.');
+                    setPostToDelete(null);
+                  } catch {
+                    setStatusMessage('Failed to delete post.');
+                  } finally {
+                    setIsDeleting(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-label text-label-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete Post'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

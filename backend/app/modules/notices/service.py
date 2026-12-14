@@ -49,7 +49,7 @@ from backend.app.modules.notices.models import (
     PublicationRecord,
     ReviewDecision,
 )
-from backend.app.schemas.post import PostCreate
+from backend.app.schemas.post import PostCreate, PostMediaSchema
 from backend.app.modules.notices.schemas import NoticeDraftUpdate
 
 logger = logging.getLogger("wardwise.notices.service")
@@ -505,10 +505,36 @@ class NoticeService:
         current_status = NoticeStatus(draft.status)
         validate_notice_transition(current_status, NoticeStatus.PUBLISHED)
 
-        # 1. Create canonical post via PostService
+        # 1. Find original document if available to attach to canonical post
+        doc_id = None
+        media_schema = None
+        if draft.extraction_id:
+            ext_res = await db.execute(
+                select(ExtractionResult).where(ExtractionResult.id == draft.extraction_id)
+            )
+            ext = ext_res.scalar_one_or_none()
+            if ext and ext.document_id:
+                doc_id = ext.document_id
+                doc_res = await db.execute(
+                    select(NoticeDocument).where(NoticeDocument.id == doc_id)
+                )
+                doc = doc_res.scalar_one_or_none()
+                if doc and doc.storage_path:
+                    m_type = "pdf" if (doc.mime_type == "application/pdf" or doc.filename.lower().endswith(".pdf")) else "image"
+                    url = doc.storage_path if (doc.storage_path.startswith("/") or doc.storage_path.startswith("http")) else f"/{doc.storage_path}"
+                    media_schema = PostMediaSchema(
+                        type=m_type,
+                        url=url,
+                        alt=f"Official Notice Attachment: {doc.filename}",
+                        headline=draft.title_nepali or draft.title_english,
+                        summary=draft.summary_english or draft.summary_nepali,
+                    )
+
+        # 2. Create canonical post via PostService
         post_payload = PostCreate(
             content=draft.summary_nepali or draft.title_nepali,
             ward_number=draft.ward_number,
+            media=media_schema,
         )
         canonical_post = await post_service.create_post(
             db=db,
@@ -519,16 +545,6 @@ class NoticeService:
             system=True,
         )
         canonical_post_id = getattr(canonical_post, "id", str(canonical_post))
-
-        # 2. Find original document if available
-        doc_id = None
-        if draft.extraction_id:
-            ext_res = await db.execute(
-                select(ExtractionResult).where(ExtractionResult.id == draft.extraction_id)
-            )
-            ext = ext_res.scalar_one_or_none()
-            if ext:
-                doc_id = ext.document_id
 
         # 3. Create GovernmentNotice
         notice = GovernmentNotice(

@@ -32,8 +32,15 @@ htmlcov/
 
 # Databases
 *.db
+*.db*
 *.sqlite
 *.sqlite3
+*.bak*
+*.backup*
+
+# Storage and Dev Outbox
+backend/app/storage/*
+!backend/app/storage/.gitkeep
 
 # Uploads (keep directory via .gitkeep)
 backend/uploads/*

@@ -4,6 +4,7 @@ import { HomeFeedContext, type HomeFeedContextValue } from './home-feed-context'
 import {
   addCommentInApi,
   createPostInApi,
+  deletePostInApi,
   fetchFeedFromApi,
   toggleLikeInApi,
   toggleSaveInApi,
@@ -85,6 +86,16 @@ export function HomeFeedProvider({
       setPosts((prev) => [newPost, ...prev]);
     },
     [adapter, useLiveApi],
+  );
+
+  const deletePost = useCallback(
+    async (postId: string) => {
+      if (useLiveApi) {
+        await deletePostInApi(postId);
+      }
+      setPosts((prev) => prev.filter((post) => post.id !== postId));
+    },
+    [useLiveApi],
   );
 
   const toggleLike = useCallback(
@@ -223,6 +234,7 @@ export function HomeFeedProvider({
       setSearchQuery,
       reload: loadFeed,
       createPost,
+      deletePost,
       toggleLike,
       toggleSave,
       incrementShare,
@@ -242,6 +254,7 @@ export function HomeFeedProvider({
       searchQuery,
       loadFeed,
       createPost,
+      deletePost,
       toggleLike,
       toggleSave,
       incrementShare,

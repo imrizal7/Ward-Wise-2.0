@@ -148,6 +148,10 @@ export async function createPostInApi(input: CreatePostInput): Promise<FeedPost>
   return mapPost(created);
 }
 
+export async function deletePostInApi(postId: string): Promise<void> {
+  await apiClient.delete(`/posts/${postId}`);
+}
+
 export async function toggleLikeInApi(postId: string): Promise<{ isLiked: boolean; likeCount: number }> {
   return apiClient.post<{ isLiked: boolean; likeCount: number }>(`/posts/${postId}/reactions`, {
     reaction_type: 'like',

@@ -7,6 +7,7 @@ import { GrievanceForm } from '../components/GrievanceForm';
 import { HandoffChecklist } from '../components/HandoffChecklist';
 import { SourcePostExcerptCard } from '../components/SourcePostExcerptCard';
 import { mockHelloSarkarData } from '../mockData';
+import { ImageLightbox } from '@/components/common/ImageLightbox';
 import {
   HelloSarkarInitialData,
   GrievanceFormData,
@@ -62,6 +63,7 @@ export const HelloSarkarPage: React.FC<HelloSarkarPageProps> = ({
   const [selectedGrievance, setSelectedGrievance] = useState<GrievanceItem | null>(null);
   const [selectedEvents, setSelectedEvents] = useState<GrievanceEvent[]>([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState<boolean>(false);
+  const [activeLightboxUrl, setActiveLightboxUrl] = useState<string | null>(null);
 
   const fetchMyGrievances = useCallback(async () => {
     if (!isLive) return;
@@ -512,12 +514,11 @@ export const HelloSarkarPage: React.FC<HelloSarkarPageProps> = ({
                 </h4>
                 <div className="flex gap-2 flex-wrap">
                   {selectedGrievance.attachments.map((att, idx) => (
-                    <a
+                    <button
                       key={idx}
-                      href={att}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group relative block"
+                      type="button"
+                      onClick={() => setActiveLightboxUrl(att)}
+                      className="group relative block text-left focus:outline-none focus:ring-2 focus:ring-light-primary rounded"
                     >
                       <img
                         src={att}
@@ -525,10 +526,10 @@ export const HelloSarkarPage: React.FC<HelloSarkarPageProps> = ({
                         className="w-32 h-24 object-cover rounded border border-light-outline group-hover:opacity-90"
                       />
                       <span className="absolute bottom-1 right-1 bg-black/60 text-white text-[10px] px-1 rounded flex items-center gap-0.5">
-                        <span className="material-symbols-outlined text-[12px]">open_in_new</span>
+                        <span className="material-symbols-outlined text-[12px]">zoom_in</span>
                         Enlarge
                       </span>
-                    </a>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -594,6 +595,13 @@ export const HelloSarkarPage: React.FC<HelloSarkarPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Reusable Evidence Lightbox Modal */}
+      <ImageLightbox
+        src={activeLightboxUrl}
+        alt="Grievance evidence"
+        onClose={() => setActiveLightboxUrl(null)}
+      />
     </div>
   );
 };

@@ -48,7 +48,7 @@ export interface PostCommunityRef {
 }
 
 export interface PostMedia {
-  type: 'image' | 'video';
+  type: 'image' | 'video' | 'pdf';
   url: string;
   alt: string;
   variant?: 'full' | 'compact-left';
@@ -73,6 +73,7 @@ export interface PostData {
   shareCount: number;
   isLiked?: boolean;
   isSaved?: boolean;
+  sourceType?: string;
 }
 
 export interface PostOverflowAction {

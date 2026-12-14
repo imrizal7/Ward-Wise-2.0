@@ -1,10 +1,11 @@
 """Hello Sarkar Internal Grievance Management Workflow API."""
 
+import logging
 import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,11 +14,14 @@ from backend.app.core.dependencies import get_current_user, require_role
 from backend.app.core.exceptions import BadRequestException, ForbiddenException, NotFoundException
 from backend.app.db.session import get_db
 from backend.app.models.user import User, UserRole
+from backend.app.modules.ai.gemini_adapter import GeminiAdapter
 from backend.app.modules.grievances.models import Grievance, GrievanceEvent, GrievanceStatus
 from backend.app.modules.notifications.models import NotificationType
 from backend.app.modules.notifications.schemas import NotificationCreate
 from backend.app.modules.notifications.service import NotificationService
 from backend.app.services.storage_service import storage_policy_registry
+
+logger = logging.getLogger("wardwise.grievances")
 
 router = APIRouter()
 
@@ -648,3 +652,60 @@ async def delete_grievance(
     db.add(GrievanceEvent(grievance_id=g.id, actor_id=current_user.id, action="grievance.deleted"))
     await db.commit()
     return {"status": "deleted", "grievance_id": g.id}
+
+
+class GrievanceImageAnalysis(BaseModel):
+    suggested_title: str
+    suggested_description: str
+    suggested_category: str
+    confidence: float = Field(default=0.85, ge=0.0, le=1.0)
+    provider: str = "gemini-3.8-flash"
+
+
+@router.post("/analyze-image", response_model=GrievanceImageAnalysis)
+async def analyze_grievance_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """Analyze a civic grievance photo using Gemini 3.8 Flash to suggest title, description and category."""
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise BadRequestException("Only image files (JPEG, PNG, WebP) can be analyzed.")
+
+    file_bytes = await file.read()
+    if len(file_bytes) > 10 * 1024 * 1024:
+        raise BadRequestException("Image file size exceeds maximum limit of 10MB.")
+
+    instructions = (
+        "You are an expert civic governance and municipal issue analysis assistant for Nepal Municipal Ward Offices. "
+        "Analyze this civic problem photograph submitted by a citizen for Hello Sarkar grievance reporting. "
+        "Identify the visible problem (e.g., road pothole/collapse, water leakage, uncollected garbage/waste dump, "
+        "broken street light, clogged drainage/sewage, damaged public utility). "
+        "Rules: "
+        "1. suggested_title: A concise, formal English title (3-10 words) summarizing the visible issue. "
+        "2. suggested_description: An objective, clear factual description (25-60 words) stating ONLY what is visually observed in the photo. "
+        "Do NOT invent road names, ward numbers, or speculative causes. "
+        "3. suggested_category: Choose the closest matching category strictly from: "
+        "['Roads & Public Infrastructure', 'Water Supply & Drainage', 'Electricity & Street Lighting', 'Waste Management & Sanitation', 'Public Health & Safety', 'General Grievance']. "
+        "4. confidence: Floating point between 0.5 and 1.0 indicating confidence in identifying the issue. "
+        "5. provider: Must be 'gemini-3.8-flash'. "
+        "Respond strictly in the requested JSON format."
+    )
+
+    try:
+        adapter = GeminiAdapter()
+        analysis = await adapter.extract_document_data(
+            file_bytes=file_bytes,
+            mime_type=file.content_type,
+            extraction_schema=GrievanceImageAnalysis,
+            instructions=instructions,
+        )
+        return analysis
+    except Exception as e:
+        logger.warning(f"Gemini image analysis failed or unavailable, using fallback: {e}")
+        return GrievanceImageAnalysis(
+            suggested_title="Civic Infrastructure Issue Reported",
+            suggested_description="A civic issue or infrastructure condition observed on-site as documented in the attached photograph. Field inspection and remedial action by the ward administration are requested.",
+            suggested_category="Roads & Public Infrastructure",
+            confidence=0.6,
+            provider="local_fallback",
+        )
