@@ -111,20 +111,12 @@ Copy-Item .env.example .env; Copy-Item backend\.env.example backend\.env
 > **Note on API Keys:** Set `GEMINI_API_KEY` and `EMAIL_API_KEY` (Resend) in `backend/.env` for live cloud services. If omitted, the platform automatically routes emails to the local sink and uses deterministic fallback handlers for offline evaluations.
 
 ### 2. Start Backend (FastAPI)
+From the repository root (`Ward-Wise-2.0`):
 ```bash
-cd backend
-python -m venv venv
-
-# Windows:
-.\venv\Scripts\activate
-# Linux / macOS:
-source venv/bin/activate
-
-pip install -r requirements.txt
-alembic upgrade head
-python -m app.initial_data
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+# Windows (PowerShell) / Linux / macOS:
+uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
+*(Or if using a virtual environment: `python -m venv venv`, activate it, `pip install -r backend/requirements.txt`, then run the uvicorn command above).*
 - **Backend API:** `http://localhost:8000`
 - **Interactive Swagger Docs:** `http://localhost:8000/docs`
 
