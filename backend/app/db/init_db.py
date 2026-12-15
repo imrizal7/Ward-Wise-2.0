@@ -1,6 +1,7 @@
 import asyncio
 from sqlalchemy import select
 from backend.app.core.security import get_password_hash
+from backend.app.db.provision_superadmin import provision_superadmin
 from backend.app.db.session import AsyncSessionLocal
 from backend.app.models.post import Post, PostScope, PostVisibility
 from backend.app.models.user import User, UserRole
@@ -8,30 +9,18 @@ from backend.app.models.user import User, UserRole
 
 async def init_db() -> None:
     async with AsyncSessionLocal() as session:
-        # Check if users already exist
-        res = await session.execute(select(User).limit(1))
+        print("Ensuring Super Admin account is provisioned...")
+        await provision_superadmin(session)
+
+        # Check if seed users exist
+        res = await session.execute(select(User).where(User.username == "ramesh_adhikari"))
         if res.scalar_one_or_none():
-            print("Database already initialized. Skipping seed.")
+            print("Development seed data already present. Skipping extra seed.")
             return
 
-        print("Seeding initial users and posts...")
+        print("Seeding initial development users and posts...")
 
-        # 1. Super Admin
-        admin = User(
-            id="user-superadmin",
-            email="admin@wardwise.gov.np",
-            username="superadmin",
-            full_name="WardWise SuperAdmin",
-            hashed_password=get_password_hash("AdminPass123!"),
-            role=UserRole.SUPER_ADMIN,
-            is_active=True,
-            is_verified=True,
-            municipality="Dhulikhel",
-            ward_number=4,
-        )
-        session.add(admin)
-
-        # 2. Ward Official
+        # 1. Ward Official
         ward_official = User(
             id="user-ward-official",
             email="ward4@dhulikhel.gov.np",
@@ -46,7 +35,7 @@ async def init_db() -> None:
         )
         session.add(ward_official)
 
-        # 3. Citizen: Ramesh Adhikari (matches frontend mock)
+        # 2. Citizen: Ramesh Adhikari (matches frontend mock)
         ramesh = User(
             id="user-ramesh",
             email="ramesh@example.com",

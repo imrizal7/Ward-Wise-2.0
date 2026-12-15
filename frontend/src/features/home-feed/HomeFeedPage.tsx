@@ -11,7 +11,7 @@ import { PostComposer } from './components/PostComposer';
 import type { FeedTab } from './types';
 
 export interface HomeFeedPageProps {
-  currentUser: UserSummary;
+  currentUser?: UserSummary;
   initialTab?: FeedTab;
 }
 
@@ -48,6 +48,18 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
     return posts.filter((post) => {
       if (activeTab === 'following' && !post.isFollowingAuthor) {
         return false;
+      }
+      if (activeTab === 'government-notices') {
+        const isNotice =
+          post.sourceType === 'government_notice' ||
+          post.type === 'notice' ||
+          Boolean(post.media?.categoryLabel?.toLowerCase().includes('notice')) ||
+          Boolean(post.media?.categoryLabel?.toLowerCase().includes('government')) ||
+          post.content.toLowerCase().includes('government notice') ||
+          post.author.name.toLowerCase().includes('notice') ||
+          post.author.name.toLowerCase().includes('office') ||
+          post.author.name.toLowerCase().includes('official');
+        if (!isNotice) return false;
       }
       if (!query) return true;
       const haystack = [
@@ -115,14 +127,48 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
         onSearchChange={setSearchQuery}
       />
 
-      <PostComposer
-        currentUser={currentUser}
-        onCreatePost={(input) => {
-          createPost(input, currentUser.name, currentUser.avatarUrl);
-          setStatusMessage('Post added to the feed for this session.');
-        }}
-        onSubmitHelloSarkar={() => navigate(ROUTES.helloSarkar)}
-      />
+      {currentUser ? (
+        <PostComposer
+          currentUser={currentUser}
+          onCreatePost={(input) => {
+            createPost(input, currentUser.name, currentUser.avatarUrl);
+            setStatusMessage('Post added to the feed for this session.');
+          }}
+          onSubmitHelloSarkar={() => navigate(ROUTES.helloSarkar)}
+        />
+      ) : (
+        <Card
+          variant="default"
+          padding="md"
+          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-md border border-light-outline/80 dark:border-dark-outline bg-light-surface-container/30 dark:bg-dark-surface-hover/30"
+        >
+          <div className="flex items-center gap-sm">
+            <div className="w-10 h-10 rounded-full bg-light-primary/10 text-light-primary dark:bg-dark-primary/10 dark:text-dark-primary flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                campaign
+              </span>
+            </div>
+            <div>
+              <p className="font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">
+                Join your community conversation
+              </p>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                Sign in to post updates, comment on announcements, and connect with officials.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(ROUTES.login)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-label text-label-md font-semibold bg-light-primary text-light-on-primary hover:opacity-90 dark:bg-dark-primary-container dark:text-dark-primary transition-opacity shrink-0"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              login
+            </span>
+            Sign In
+          </button>
+        </Card>
+      )}
 
       {statusMessage ? (
         <Card
@@ -150,13 +196,21 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
         <FeedErrorState message={error} onRetry={() => void reload()} />
       ) : filteredPosts.length === 0 ? (
         <FeedEmptyState
-          title={searchQuery ? 'No matching posts found' : 'No posts in Following yet'}
+          title={
+            searchQuery
+              ? 'No matching posts found'
+              : activeTab === 'government-notices'
+                ? 'No government notices published yet'
+                : 'No posts in Following yet'
+          }
           description={
             searchQuery
               ? `No feed posts matched "${searchQuery}". Try clearing your search or switching to the national For You feed.`
-              : 'Follow community members or switch back to the For You national feed to see updates across Nepal.'
+              : activeTab === 'government-notices'
+                ? 'Official municipal and ward announcements will appear here once published by local authorities.'
+                : 'Follow community members or switch back to the For You national feed to see updates across Nepal.'
           }
-          actionLabel="Show national feed"
+          actionLabel={activeTab === 'government-notices' ? 'View all posts' : 'Show national feed'}
           onAction={() => {
             setSearchQuery('');
             setActiveTab('for-you');
@@ -172,11 +226,27 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
               key={post.id}
               post={post}
               currentUser={currentUser}
-              onLike={(target) => toggleLike(target.id)}
-              onSave={(target) => toggleSave(target.id)}
+              onLike={(target) => {
+                if (!currentUser) {
+                  navigate(ROUTES.login);
+                  return;
+                }
+                toggleLike(target.id);
+              }}
+              onSave={(target) => {
+                if (!currentUser) {
+                  navigate(ROUTES.login);
+                  return;
+                }
+                toggleSave(target.id);
+              }}
               onShare={handleShare}
               onCommentClick={handleToggleComments}
               onCommentSubmit={(target, text) => {
+                if (!currentUser) {
+                  navigate(ROUTES.login);
+                  return;
+                }
                 addComment(target.id, currentUser.name, text, currentUser.avatarUrl);
                 setExpandedComments((prev) => ({ ...prev, [target.id]: true }));
               }}

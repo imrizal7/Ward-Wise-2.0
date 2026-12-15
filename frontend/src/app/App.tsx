@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Card } from '@/components/common';
 import { AppLayout } from '@/components/layout';
@@ -52,19 +52,12 @@ import {
   AdminNoticeUploadPage,
   AdminPublicationHistoryPage,
 } from '@/features/admin';
-import { AuthProvider, LoginPage, ProtectedRoute } from '@/features/auth';
-import { ADMIN_ROLES } from '@/types/auth';
+import { AuthProvider, LoginPage, ProtectedRoute, useAuth } from '@/features/auth';
+import { ADMIN_ROLES, isAdminRole } from '@/types/auth';
 import { SIDEBAR_NAV_ITEMS, TOP_NAV_ITEMS } from './navigation';
 import { RoutePlaceholder } from './RoutePlaceholder';
 import { ROUTES } from './routes';
 import { ThemeProvider } from './ThemeProvider';
-
-const MOCK_CURRENT_USER: UserSummary = {
-  id: 'user-sita',
-  name: 'Sita Gurung',
-  subtitle: 'Nepal Community Member',
-  isOnline: true,
-};
 
 const MOCK_COMMUNITIES: CommunityShortcut[] = [
   {
@@ -148,8 +141,59 @@ function ConnectedHelloSarkarPage() {
 export function AppRoutes() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const { searchQuery, setSearchQuery } = useHomeFeed();
   const { unreadCount } = useNotifications();
+
+  const currentUser: UserSummary | undefined = useMemo(() => {
+    if (!user) return undefined;
+    const isCitizen = user.role === 'citizen';
+    let subtitle = '';
+    if (isCitizen) {
+      if (user.municipality && user.ward_number) {
+        subtitle = `${user.municipality} Ward ${user.ward_number}`;
+      } else if (user.municipality) {
+        subtitle = user.municipality;
+      } else {
+        subtitle = 'Citizen Member';
+      }
+    } else if (user.role === 'ward_official') {
+      subtitle = user.ward_number ? `Ward ${user.ward_number} Official` : 'Ward Official';
+    } else if (user.role === 'municipality_admin') {
+      subtitle = user.municipality ? `${user.municipality} Admin` : 'Municipality Admin';
+    } else if (user.role === 'super_admin') {
+      subtitle = 'Super Administrator';
+    }
+
+    const locationStr = user.municipality
+      ? `${user.municipality}${user.ward_number ? ` - Ward ${user.ward_number}` : ''}`
+      : undefined;
+
+    return {
+      id: user.id,
+      name: user.full_name || user.username,
+      avatarUrl: user.avatar_url ?? undefined,
+      subtitle,
+      location: locationStr,
+      isOnline: true,
+    };
+  }, [user]);
+
+  const isAdmin = useMemo(() => isAdminRole(user?.role), [user?.role]);
+
+  const roleLabel = useMemo(() => {
+    if (!user) return undefined;
+    if (user.role === 'citizen') return 'Citizen';
+    if (user.role === 'ward_official') return 'Ward Official';
+    if (user.role === 'municipality_admin') return 'Municipality Admin';
+    if (user.role === 'super_admin') return 'Super Admin';
+    return undefined;
+  }, [user]);
+
+  const handleLogout = useCallback(() => {
+    logout();
+    navigate(ROUTES.home);
+  }, [logout, navigate]);
 
   const topNavItems = useMemo(
     () =>
@@ -159,13 +203,23 @@ export function AppRoutes() {
     [unreadCount],
   );
 
-  const sidebarNavItems = useMemo(
-    () =>
-      SIDEBAR_NAV_ITEMS.map((item) =>
-        item.id === 'notifications' ? { ...item, badgeCount: unreadCount } : item,
-      ),
-    [unreadCount],
-  );
+  const sidebarNavItems = useMemo(() => {
+    const baseItems = SIDEBAR_NAV_ITEMS.map((item) =>
+      item.id === 'notifications' ? { ...item, badgeCount: unreadCount } : item,
+    );
+    if (isAdmin) {
+      return [
+        ...baseItems,
+        {
+          id: 'admin',
+          label: 'Admin Portal',
+          to: ROUTES.admin,
+          icon: 'admin_panel_settings',
+        },
+      ];
+    }
+    return baseItems;
+  }, [unreadCount, isAdmin]);
 
   const isFeedRoute =
     location.pathname === ROUTES.home || location.pathname === ROUTES.following;
@@ -205,7 +259,12 @@ export function AppRoutes() {
     <AppLayout
       topNavItems={topNavItems}
       sidebarNavItems={sidebarNavItems}
-      currentUser={MOCK_CURRENT_USER}
+      currentUser={currentUser}
+      isAdmin={isAdmin}
+      roleLabel={roleLabel}
+      onLogout={handleLogout}
+      loginTo={ROUTES.login}
+      adminTo={ROUTES.admin}
       communities={MOCK_COMMUNITIES}
       highlightLink={{
         label: 'Gemini Insights',
@@ -231,37 +290,37 @@ export function AppRoutes() {
       <Routes>
         <Route
           path={ROUTES.home}
-          element={<HomeFeedPage currentUser={MOCK_CURRENT_USER} initialTab="for-you" />}
+          element={<HomeFeedPage currentUser={currentUser} initialTab="for-you" />}
         />
         <Route
           path={ROUTES.following}
-          element={<HomeFeedPage currentUser={MOCK_CURRENT_USER} initialTab="following" />}
+          element={<HomeFeedPage currentUser={currentUser} initialTab="following" />}
         />
         <Route
           path={ROUTES.explore}
-          element={<ExplorePage currentUser={MOCK_CURRENT_USER} />}
+          element={<ExplorePage currentUser={currentUser} />}
         />
         <Route path={ROUTES.communities} element={<CommunitiesPage />} />
         <Route
           path={ROUTES.communityDetail}
-          element={<CommunityDetailPage currentUser={MOCK_CURRENT_USER} />}
+          element={<CommunityDetailPage currentUser={currentUser} />}
         />
         <Route path={ROUTES.notifications} element={<NotificationsPage />} />
         <Route
           path={ROUTES.profile}
-          element={<ProfilePage currentUser={MOCK_CURRENT_USER} />}
+          element={<ProfilePage currentUser={currentUser} />}
         />
         <Route
           path={ROUTES.userProfile}
-          element={<ProfilePage currentUser={MOCK_CURRENT_USER} />}
+          element={<ProfilePage currentUser={currentUser} />}
         />
         <Route
           path={ROUTES.savedPosts}
-          element={<SavedPostsPage currentUser={MOCK_CURRENT_USER} />}
+          element={<SavedPostsPage currentUser={currentUser} />}
         />
         <Route
           path={ROUTES.events}
-          element={<EventsPage currentUser={MOCK_CURRENT_USER} />}
+          element={<EventsPage currentUser={currentUser} />}
         />
         <Route
           path={`${ROUTES.geminiInsights}/:postId?`}

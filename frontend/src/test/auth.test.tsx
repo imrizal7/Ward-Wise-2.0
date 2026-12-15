@@ -97,13 +97,19 @@ describe('Frontend Authentication & Admin Route Protection', () => {
   it('retrieves current user on startup when token is stored', async () => {
     const citizen = makeUser({ full_name: 'Sita Gurung', role: 'citizen' });
     window.localStorage.setItem('wardwise.auth.token', 'valid-token');
-    fetchMock.mockResolvedValueOnce(jsonResponse(citizen));
+    fetchMock.mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('/api/v1/auth/me')) {
+        return jsonResponse(citizen);
+      }
+      return jsonResponse({ items: [] });
+    });
 
     window.history.pushState({}, '', '/login');
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Sita Gurung')).toBeInTheDocument();
+      expect(screen.getAllByText('Sita Gurung')[0]).toBeInTheDocument();
     });
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/v1/auth/me',
@@ -176,7 +182,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
       await waitFor(() => {
         expect(screen.getByText(/administrative overview/i)).toBeInTheDocument();
       });
-      expect(screen.getByText(new RegExp(`Admin ${role}`))).toBeInTheDocument();
+      expect(screen.getAllByText(new RegExp(`Admin ${role}`))[0]).toBeInTheDocument();
     },
   );
 
@@ -186,6 +192,170 @@ describe('Frontend Authentication & Admin Route Protection', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /explore/i })).toBeInTheDocument();
+    });
+  });
+
+  describe('10 Required Verification Scenarios: Auth Navigation & Admin Access', () => {
+    it('Scenario 1 & 2: Logged-out user sees visible Login link that navigates to /login', async () => {
+      window.history.pushState({}, '', '/explore');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: /explore/i })).toBeInTheDocument();
+      });
+
+      const signInLink = screen.getAllByRole('link', { name: /sign in/i })[0];
+      expect(signInLink).toBeInTheDocument();
+      expect(signInLink).toHaveAttribute('href', '/login');
+
+      fireEvent.click(signInLink);
+
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+      });
+    });
+
+    it('Scenario 3 & 4: Citizen login updates navigation and hides Admin Dashboard', async () => {
+      const citizen = makeUser({ full_name: 'Asha Sharma', username: 'ashas', role: 'citizen' });
+      window.localStorage.setItem('wardwise.auth.token', 'citizen-token');
+      fetchMock.mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes('/api/v1/auth/me')) {
+          return jsonResponse(citizen);
+        }
+        return jsonResponse({ items: [] });
+      });
+
+      window.history.pushState({}, '', '/explore');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Asha Sharma')[0]).toBeInTheDocument();
+      });
+
+      // No Admin Portal in sidebar
+      expect(screen.queryByRole('link', { name: /admin portal/i })).not.toBeInTheDocument();
+
+      // Open user dropdown menu
+      const userMenuTrigger = screen.getByRole('button', { name: /account menu/i });
+      fireEvent.click(userMenuTrigger);
+
+      // Menu is open, displays Citizen role, but Admin Dashboard link is NOT present
+      expect(screen.getByText('Citizen')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /admin dashboard/i })).not.toBeInTheDocument();
+    });
+
+    it('Scenario 5 & 6: Admin login displays Admin Portal and allows navigating to /admin', async () => {
+      const admin = makeUser({ full_name: 'Ramesh Adhikari', username: 'ramesh', role: 'ward_official' });
+      window.localStorage.setItem('wardwise.auth.token', 'admin-token');
+      fetchMock.mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes('/api/v1/auth/me')) {
+          return jsonResponse(admin);
+        }
+        return jsonResponse({ items: [] });
+      });
+
+      window.history.pushState({}, '', '/explore');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Ramesh Adhikari')[0]).toBeInTheDocument();
+      });
+
+      // Sidebar has Admin Portal link
+      const adminSidebarLink = screen.getByRole('link', { name: /admin portal/i });
+      expect(adminSidebarLink).toBeInTheDocument();
+      expect(adminSidebarLink).toHaveAttribute('href', '/admin');
+
+      // Click Admin Portal link
+      fireEvent.click(adminSidebarLink);
+
+      await waitFor(() => {
+        expect(screen.getByText(/administrative overview/i)).toBeInTheDocument();
+      });
+    });
+
+    it('Scenario 7: Direct navigation to /admin while logged out redirects to /login', async () => {
+      window.history.pushState({}, '', '/admin');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: /sign in to wardwise/i })).toBeInTheDocument();
+      });
+    });
+
+    it('Scenario 8: Direct navigation to /admin as citizen renders access denied', async () => {
+      const citizen = makeUser({ role: 'citizen' });
+      window.localStorage.setItem('wardwise.auth.token', 'citizen-token');
+      fetchMock.mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes('/api/v1/auth/me')) {
+          return jsonResponse(citizen);
+        }
+        return jsonResponse({ items: [] });
+      });
+
+      window.history.pushState({}, '', '/admin');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getByText(/administrative access required/i)).toBeInTheDocument();
+      });
+      expect(screen.queryByText(/administrative overview/i)).not.toBeInTheDocument();
+    });
+
+    it('Scenario 9: Logout immediately clears state and updates navigation to logged-out view', async () => {
+      const citizen = makeUser({ full_name: 'Bikash Thapa', role: 'citizen' });
+      window.localStorage.setItem('wardwise.auth.token', 'citizen-token');
+      fetchMock.mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes('/api/v1/auth/me')) {
+          return jsonResponse(citizen);
+        }
+        return jsonResponse({ items: [] });
+      });
+
+      window.history.pushState({}, '', '/explore');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Bikash Thapa')[0]).toBeInTheDocument();
+      });
+
+      // Open user dropdown menu and click Sign Out
+      const userMenuTrigger = screen.getByRole('button', { name: /account menu/i });
+      fireEvent.click(userMenuTrigger);
+      const signOutButton = screen.getByRole('menuitem', { name: /sign out/i });
+      fireEvent.click(signOutButton);
+
+      // Navigation should immediately revert to logged-out state with Sign In button
+      await waitFor(() => {
+        expect(screen.getAllByRole('link', { name: /sign in/i })[0]).toBeInTheDocument();
+      });
+      expect(screen.queryByText('Bikash Thapa')).not.toBeInTheDocument();
+      expect(window.localStorage.getItem('wardwise.auth.token')).toBeNull();
+    });
+
+    it('Scenario 10: Refreshing with valid token preserves authenticated session', async () => {
+      const admin = makeUser({ full_name: 'Sunita Basnet', role: 'municipality_admin' });
+      window.localStorage.setItem('wardwise.auth.token', 'preserved-token');
+      fetchMock.mockImplementation(async (input) => {
+        const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+        if (url.includes('/api/v1/auth/me')) {
+          return jsonResponse(admin);
+        }
+        return jsonResponse({ items: [] });
+      });
+
+      window.history.pushState({}, '', '/');
+      render(<App />);
+
+      await waitFor(() => {
+        expect(screen.getAllByText('Sunita Basnet')[0]).toBeInTheDocument();
+      });
+      expect(window.localStorage.getItem('wardwise.auth.token')).toBe('preserved-token');
+      expect(screen.getByRole('link', { name: /admin portal/i })).toBeInTheDocument();
     });
   });
 });

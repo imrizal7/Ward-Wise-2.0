@@ -123,6 +123,7 @@ class FeedFilterParams(BaseModel):
     municipality: Optional[str] = None
     community_id: Optional[str] = None
     source_type: Optional[str] = None
+    post_type: Optional[str] = None
     cursor: Optional[str] = None
     page: int = 1
     page_size: int = 20

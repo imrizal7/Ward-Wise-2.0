@@ -27,6 +27,7 @@ from backend.app.modules.search.schemas import (
     SearchUserItem,
     SuggestionItem,
 )
+from backend.app.services.visibility_resolver import visibility_resolver
 
 
 def _escape_like(value: str) -> str:
@@ -134,23 +135,26 @@ class SearchService:
             post_stmt = select(Post).where(
                 Post.status == PostStatus.PUBLISHED,
                 Post.is_deleted == False,
-                Post.visibility == PostVisibility.PUBLIC,
                 func.lower(Post.body).like(pattern, escape="\\"),
             )
             if ward_number is not None:
                 post_stmt = post_stmt.where(Post.ward_number == ward_number)
 
-            post_res = await self.db.execute(post_stmt.order_by(Post.created_at.desc()).limit(limit))
+            post_res = await self.db.execute(post_stmt.order_by(Post.created_at.desc()).limit(limit * 2))
             for p in post_res.scalars().all():
-                posts.append(
-                    SearchPostItem(
-                        id=p.id,
-                        body=p.body[:200],
-                        author_id=p.author_id,
-                        source_type=p.source_type.value if hasattr(p.source_type, "value") else str(p.source_type),
-                        ward_number=p.ward_number,
+                stype = p.source_type.value if hasattr(p.source_type, "value") else str(p.source_type)
+                if await visibility_resolver.can_view(self.db, stype, p.source_id, viewer, p):
+                    posts.append(
+                        SearchPostItem(
+                            id=p.id,
+                            body=p.body[:200],
+                            author_id=p.author_id,
+                            source_type=stype,
+                            ward_number=p.ward_number,
+                        )
                     )
-                )
+                    if len(posts) >= limit:
+                        break
 
         # 3. Format unified items
         items: List[SearchResultItem] = []

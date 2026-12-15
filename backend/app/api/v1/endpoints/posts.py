@@ -15,6 +15,7 @@ from backend.app.services.visibility_resolver import visibility_resolver
 router = APIRouter()
 
 
+@router.post("", response_model=PostResponse, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 @router.post("/", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
 async def create_post(
     post_in: PostCreate,
@@ -42,6 +43,13 @@ async def create_post(
             )
             if not can_access:
                 raise ForbiddenException("Not authorized to post to this source")
+
+    from backend.app.models.post import PostVisibility
+    if post_in.visibility == PostVisibility.COMMUNITY and not actual_source_id:
+        raise BadRequestException("Community-restricted posts must specify a community_id or source_id")
+    if post_in.visibility == PostVisibility.WARD and current_user.role == UserRole.CITIZEN:
+        if post_in.ward_number is not None and current_user.ward_number is not None and post_in.ward_number != current_user.ward_number:
+            raise ForbiddenException("Citizens cannot create posts restricted to another ward")
 
     post = await post_service.create_post(
         db=db,

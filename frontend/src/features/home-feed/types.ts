@@ -1,6 +1,6 @@
 import type { PostData } from '@/types/common';
 
-export type FeedTab = 'for-you' | 'following';
+export type FeedTab = 'for-you' | 'following' | 'government-notices';
 
 export interface FeedComment {
   id: string;

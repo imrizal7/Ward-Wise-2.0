@@ -46,3 +46,9 @@ backend/uploads/*
 *.swo
 .DS_Store
 Thumbs.db
+
+# Node / Frontend
+node_modules/
+.vitest-cache/
+dist/
+

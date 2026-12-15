@@ -9,7 +9,7 @@ import { ProfileRightSidebar } from './components/ProfileRightSidebar';
 import { ProfileErrorState, ProfileLoadingSkeleton } from './components/ProfileStates';
 
 export interface ProfilePageProps {
-  currentUser: UserSummary;
+  currentUser?: UserSummary;
 }
 
 export function ProfilePage({ currentUser }: ProfilePageProps) {

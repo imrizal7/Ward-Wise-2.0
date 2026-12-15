@@ -40,6 +40,8 @@ class FeedService:
 
         if filters.source_type:
             query = query.where(Post.source_type == filters.source_type)
+        if filters.post_type:
+            query = query.where(Post.type == filters.post_type)
         if filters.ward_number and filters.scope != "ward":
             query = query.where(Post.ward_number == filters.ward_number)
         if filters.municipality and filters.scope != "ward":

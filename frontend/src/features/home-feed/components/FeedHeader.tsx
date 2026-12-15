@@ -26,7 +26,7 @@ export function FeedHeader({
             Feed
           </h1>
           <div
-            className="inline-flex items-center bg-light-surface-hover dark:bg-dark-surface-hover p-0.5 rounded border border-light-outline dark:border-dark-outline"
+            className="inline-flex items-center bg-[#FCFAF2] dark:bg-dark-surface-hover p-1 rounded-lg border border-light-outline/60 dark:border-dark-outline shadow-xs"
             role="tablist"
             aria-label="Feed filter"
           >
@@ -36,9 +36,9 @@ export function FeedHeader({
               aria-selected={activeTab === 'for-you'}
               onClick={() => onTabChange('for-you')}
               className={cn(
-                'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
+                'px-md py-xs rounded font-label text-label-md transition-all duration-state-change',
                 activeTab === 'for-you'
-                  ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
+                  ? 'bg-[#1E3D33] text-white shadow-sm font-semibold'
                   : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
               )}
             >
@@ -50,13 +50,30 @@ export function FeedHeader({
               aria-selected={activeTab === 'following'}
               onClick={() => onTabChange('following')}
               className={cn(
-                'px-md py-xs rounded font-label text-label-md transition-colors duration-state-change',
+                'px-md py-xs rounded font-label text-label-md transition-all duration-state-change',
                 activeTab === 'following'
-                  ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-primary dark:text-dark-primary shadow-sm'
+                  ? 'bg-[#1E3D33] text-white shadow-sm font-semibold'
                   : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
               )}
             >
               Following
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'government-notices'}
+              onClick={() => onTabChange('government-notices')}
+              className={cn(
+                'px-md py-xs rounded font-label text-label-md transition-all duration-state-change inline-flex items-center gap-1.5',
+                activeTab === 'government-notices'
+                  ? 'bg-[#1E3D33] text-white shadow-sm font-semibold'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface',
+              )}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                account_balance
+              </span>
+              Government Notices
             </button>
           </div>
         </div>

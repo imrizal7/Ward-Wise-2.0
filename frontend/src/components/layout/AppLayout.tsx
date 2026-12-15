@@ -19,6 +19,11 @@ export interface AppLayoutProps {
   currentUser?: UserSummary;
   homeTo?: string;
   profileTo?: string;
+  loginTo?: string;
+  adminTo?: string;
+  isAdmin?: boolean;
+  onLogout?: () => void;
+  roleLabel?: string;
   communities?: CommunityShortcut[];
   highlightLink?: LeftSidebarHighlightLink;
   localPulse?: LocalPulseItem[];
@@ -43,6 +48,11 @@ export function AppLayout({
   currentUser,
   homeTo = '/',
   profileTo = '/profile',
+  loginTo = '/login',
+  adminTo = '/admin',
+  isAdmin = false,
+  onLogout,
+  roleLabel,
   communities,
   highlightLink,
   localPulse,
@@ -81,6 +91,11 @@ export function AppLayout({
         currentUser={currentUser}
         homeTo={homeTo}
         profileTo={profileTo}
+        loginTo={loginTo}
+        adminTo={adminTo}
+        isAdmin={isAdmin}
+        onLogout={onLogout}
+        roleLabel={roleLabel}
         searchPlaceholder={searchPlaceholder}
         searchValue={searchValue}
         onSearchChange={onSearchChange}
@@ -120,6 +135,7 @@ export function AppLayout({
               navItems={resolvedSidebarNav}
               currentUser={currentUser}
               profileTo={profileTo}
+              loginTo={loginTo}
               communities={communities}
               highlightLink={highlightLink}
               localPulse={localPulse}
@@ -136,6 +152,7 @@ export function AppLayout({
           navItems={resolvedSidebarNav}
           currentUser={currentUser}
           profileTo={profileTo}
+          loginTo={loginTo}
           communities={communities}
           highlightLink={highlightLink}
           localPulse={localPulse}

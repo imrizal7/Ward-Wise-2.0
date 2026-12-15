@@ -19,6 +19,7 @@ export interface LeftSidebarProps {
   navItems: NavItem[];
   currentUser?: UserSummary;
   profileTo?: string;
+  loginTo?: string;
   communities?: CommunityShortcut[];
   highlightLink?: LeftSidebarHighlightLink;
   localPulse?: LocalPulseItem[];
@@ -32,6 +33,7 @@ export function LeftSidebarContent({
   navItems,
   currentUser,
   profileTo = '/profile',
+  loginTo = '/login',
   communities,
   highlightLink,
   localPulse,
@@ -69,7 +71,29 @@ export function LeftSidebarContent({
             </Link>
             <hr className="border-light-outline/80 dark:border-dark-outline my-xs mx-xs" />
           </>
-        ) : null}
+        ) : (
+          <>
+            <div className="px-sm py-sm rounded border border-dashed border-light-outline/80 dark:border-dark-outline mb-xs bg-light-surface-container/40 dark:bg-dark-surface-hover/40">
+              <p className="font-body text-body-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
+                Welcome to WardWise
+              </p>
+              <p className="font-body text-body-xs text-light-on-surface-variant dark:text-dark-on-surface-variant mb-xs">
+                Sign in to participate in your local ward and community.
+              </p>
+              <Link
+                to={loginTo}
+                onClick={onNavigate}
+                className="inline-flex items-center justify-center gap-xs w-full py-1.5 rounded font-label text-label-sm font-medium bg-light-primary text-light-on-primary hover:opacity-90 transition-opacity"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  login
+                </span>
+                Sign In
+              </Link>
+            </div>
+            <hr className="border-light-outline/80 dark:border-dark-outline my-xs mx-xs" />
+          </>
+        )}
 
         {/* Primary Navigation */}
         <ul className="flex flex-col gap-0.5">

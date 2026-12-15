@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AppRoutes } from '@/app/App';
 import { ThemeProvider } from '@/app/ThemeProvider';
+import { AuthProvider } from '@/features/auth';
 import { CommunitiesProvider } from '@/features/communities';
 import { EventsProvider } from '@/features/events';
 import { ExploreProvider } from '@/features/explore';
@@ -14,23 +15,25 @@ import { SavedPostsProvider } from '@/features/saved-posts';
 function renderIntegratedApp(initialPath = '/') {
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[initialPath]}>
-        <HomeFeedProvider>
-          <CommunitiesProvider>
-            <ExploreProvider>
-              <EventsProvider>
-                <ProfileProvider>
-                  <SavedPostsProvider>
-                    <NotificationsProvider>
-                      <AppRoutes />
-                    </NotificationsProvider>
-                  </SavedPostsProvider>
-                </ProfileProvider>
-              </EventsProvider>
-            </ExploreProvider>
-          </CommunitiesProvider>
-        </HomeFeedProvider>
-      </MemoryRouter>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[initialPath]}>
+          <HomeFeedProvider>
+            <CommunitiesProvider>
+              <ExploreProvider>
+                <EventsProvider>
+                  <ProfileProvider>
+                    <SavedPostsProvider>
+                      <NotificationsProvider>
+                        <AppRoutes />
+                      </NotificationsProvider>
+                    </SavedPostsProvider>
+                  </ProfileProvider>
+                </EventsProvider>
+              </ExploreProvider>
+            </CommunitiesProvider>
+          </HomeFeedProvider>
+        </MemoryRouter>
+      </AuthProvider>
     </ThemeProvider>,
   );
 }

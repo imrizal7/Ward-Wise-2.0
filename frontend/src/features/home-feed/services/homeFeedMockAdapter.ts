@@ -132,6 +132,45 @@ const INITIAL_POSTS: FeedPost[] = [
       'Summary: National municipal waste-sorting consultation accepts citizen feedback until Friday.',
     comments: [],
   },
+  {
+    id: 'notice-gov-ward4-tax',
+    scope: 'national',
+    isFollowingAuthor: false,
+    author: {
+      id: 'gov-ward-4',
+      name: 'Ward 4 Municipal Office',
+      profileTo: '/profile',
+    },
+    community: {
+      id: 'comm-dhulikhel-admin',
+      name: 'Dhulikhel Municipality',
+      to: '/communities/dhulikhel',
+    },
+    createdAtLabel: '6h',
+    locationLabel: 'Ward 4, Dhulikhel',
+    visibility: 'public',
+    sourceType: 'government_notice',
+    content:
+      'All residents are hereby notified regarding property tax rebate deadlines and annual municipal assessment guidelines for fiscal year 2081/82.\n\nNotice Reference: W4-2081-TAX-01',
+    media: {
+      type: 'image',
+      url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=900&q=80',
+      alt: 'Scanned Government Notice Document',
+      variant: 'compact-left',
+      categoryLabel: 'Government Notice · Ward 4 Office',
+      headline: 'Official Notice: Property Tax Assessment & Citizen Rebate Guidelines 2081',
+      summary:
+        'Timely tax clearance discounts of 10% are applicable until the end of Poush 2081 at the Ward 4 municipal counter.',
+    },
+    likeCount: 45,
+    commentCount: 0,
+    shareCount: 12,
+    isLiked: false,
+    isSaved: false,
+    geminiSummary:
+      'Summary: 10% tax rebate applicable until end of Poush 2081 at Ward 4 municipal revenue counter.',
+    comments: [],
+  },
 ];
 
 const UPCOMING_EVENTS: UpcomingEventItem[] = [

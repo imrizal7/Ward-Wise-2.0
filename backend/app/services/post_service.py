@@ -480,6 +480,8 @@ class PostService:
 
             if filters.source_type:
                 query = query.where(Post.source_type == filters.source_type)
+            if filters.post_type:
+                query = query.where(Post.type == filters.post_type)
 
             if filters.ward_number and filters.scope != "ward":
                 query = query.where(Post.ward_number == filters.ward_number)
@@ -608,12 +610,20 @@ class PostService:
                     )
                 )
 
-        query = query.order_by(Post.created_at.desc(), Post.id.desc()).limit(limit + 1)
+        query = query.order_by(Post.created_at.desc(), Post.id.desc())
         result = await db.execute(query)
         posts = result.scalars().all()
 
-        has_more = len(posts) > limit
-        page_items = posts[:limit]
+        visible_posts: List[Post] = []
+        for p in posts:
+            stype = p.source_type.value if hasattr(p.source_type, "value") else str(p.source_type)
+            if await visibility_resolver.can_view(db, stype, p.source_id, viewer, p):
+                visible_posts.append(p)
+                if len(visible_posts) == limit + 1:
+                    break
+
+        has_more = len(visible_posts) > limit
+        page_items = visible_posts[:limit]
 
         next_cursor = None
         if has_more and page_items:

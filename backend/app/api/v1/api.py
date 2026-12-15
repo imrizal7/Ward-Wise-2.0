@@ -48,6 +48,7 @@ def register_routers(router: APIRouter = api_router) -> APIRouter:
 
     # Person 3 (Government Notices & AI Integration Hooks):
     router.include_router(notices.router, prefix="/notices", tags=["Government Notices"])
+    router.include_router(notices.router, prefix="/notices/notices", tags=["Government Notices Legacy"], include_in_schema=False)
     router.include_router(ai.router, prefix="/ai", tags=["Gemini AI"])
     router.include_router(grievances.router, prefix="/hello-sarkar", tags=["Hello Sarkar"])
     # router.include_router(ai.router, prefix="/ai", tags=["Gemini AI"])

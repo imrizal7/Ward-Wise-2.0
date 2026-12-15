@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.app.core.background import background_jobs
 from backend.app.core.dependencies import get_current_user, require_role
 from backend.app.core.events import event_bus
+from backend.app.core.exceptions import NotFoundException
 from backend.app.core.storage import StorageService
 from backend.app.db.session import get_db
 from backend.app.models.user import User, UserRole
@@ -398,6 +399,8 @@ async def get_notice_audit_trail(
     status_code=status.HTTP_200_OK,
     summary="List published government notices with optional ward and authority filters",
 )
+@router.get("/", include_in_schema=False, response_model=List[GovernmentNoticeResponse])
+@router.get("/public", include_in_schema=False, response_model=List[GovernmentNoticeResponse])
 async def list_notices(
     status: Optional[str] = None,
     ward_number: Optional[int] = None,
@@ -423,7 +426,25 @@ async def list_notices(
 
     stmt = stmt.order_by(GovernmentNotice.created_at.desc()).limit(limit).offset(offset)
     res = await db.execute(stmt)
-    return [GovernmentNoticeResponse.model_validate(n) for n in res.scalars().all()]
+    return [
+        GovernmentNoticeResponse(
+            id=n.id,
+            title_nepali=n.title_nepali,
+            title_english=n.title_english,
+            category=n.category,
+            status=n.status,
+            ward_number=n.ward_number,
+            issuer=n.issuer,
+            published_date_bs=n.published_date_bs,
+            published_date_ad=n.published_date_ad,
+            summary_nepali=n.summary_nepali,
+            summary_english=n.summary_english,
+            document_url=getattr(n, "document_url", None) or (f"/api/v1/notices/{n.id}/document" if getattr(n, "original_document_id", None) else None),
+            canonical_post_id=n.canonical_post_id,
+            created_at=n.created_at,
+        )
+        for n in res.scalars().all()
+    ]
 
 
 @router.get(

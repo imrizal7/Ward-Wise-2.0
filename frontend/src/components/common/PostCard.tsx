@@ -248,6 +248,19 @@ export function PostCard({
                   {post.media.summary}
                 </p>
               ) : null}
+              {post.media.url && (post.type === 'notice' || post.sourceType === 'government_notice' || Boolean(post.media.categoryLabel?.toLowerCase().includes('notice'))) ? (
+                <a
+                  href={post.media.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-label text-label-sm font-semibold text-light-primary dark:text-dark-primary hover:underline mt-1"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    description
+                  </span>
+                  View Original Document
+                </a>
+              ) : null}
             </div>
           </div>
         ) : (
@@ -263,6 +276,28 @@ export function PostCard({
             )}
           </div>
         )
+      ) : null}
+
+      {/* Media Attachments / Documents */}
+      {post.mediaAttachments && post.mediaAttachments.length > 0 ? (
+        <div className="flex flex-wrap gap-sm">
+          {post.mediaAttachments
+            .filter((att) => att.url)
+            .map((att, idx) => (
+              <a
+                key={idx}
+                href={att.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-outline/80 dark:border-dark-outline bg-light-surface-container/50 dark:bg-dark-surface-hover text-light-primary dark:text-dark-primary font-label text-label-sm hover:underline"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  description
+                </span>
+                {att.label || 'View Original Document'}
+              </a>
+            ))}
+        </div>
       ) : null}
 
       {/* Action Bar */}

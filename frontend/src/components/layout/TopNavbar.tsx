@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/cn';
@@ -12,6 +12,11 @@ export interface TopNavbarProps {
   currentUser?: UserSummary;
   homeTo?: string;
   profileTo?: string;
+  loginTo?: string;
+  adminTo?: string;
+  isAdmin?: boolean;
+  onLogout?: () => void;
+  roleLabel?: string;
   searchPlaceholder?: string;
   searchValue?: string;
   onSearchChange?: (value: string) => void;
@@ -28,6 +33,11 @@ export function TopNavbar({
   currentUser,
   homeTo = '/',
   profileTo = '/profile',
+  loginTo = '/login',
+  adminTo = '/admin',
+  isAdmin = false,
+  onLogout,
+  roleLabel,
   searchPlaceholder = 'Search Nepal Community',
   searchValue,
   onSearchChange,
@@ -40,7 +50,27 @@ export function TopNavbar({
 }: TopNavbarProps) {
   const { isDark, toggleTheme } = useTheme();
   const [internalSearch, setInternalSearch] = useState('');
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const query = searchValue !== undefined ? searchValue : internalSearch;
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAccountMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [accountMenuOpen]);
 
   const handleSearchInput = (value: string) => {
     if (searchValue === undefined) {
@@ -169,11 +199,19 @@ export function TopNavbar({
         {rightActions}
 
         {currentUser ? (
-          onAccountClick ? (
+          <div className="relative" ref={accountMenuRef}>
             <button
               type="button"
-              onClick={onAccountClick}
+              onClick={() => {
+                if (onAccountClick) {
+                  onAccountClick();
+                } else {
+                  setAccountMenuOpen((prev) => !prev);
+                }
+              }}
               aria-label="Account menu"
+              aria-haspopup="true"
+              aria-expanded={accountMenuOpen}
               className="relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
             >
               <UserAvatar
@@ -183,16 +221,89 @@ export function TopNavbar({
                 badgeIcon="keyboard_arrow_down"
               />
             </button>
-          ) : (
-            <Link
-              to={profileTo}
-              aria-label={`${currentUser.name} profile`}
-              className="relative inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary"
-            >
-              <UserAvatar name={currentUser.name} src={currentUser.avatarUrl} size="md" />
-            </Link>
-          )
-        ) : null}
+
+            {accountMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Account options"
+                className="absolute right-0 top-12 mt-1 w-64 rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline shadow-lg py-2 z-50 animate-in fade-in slide-in-from-top-1"
+              >
+                <div className="px-4 py-2 border-b border-light-outline/60 dark:border-dark-outline/60">
+                  <p className="font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface truncate">
+                    {currentUser.name}
+                  </p>
+                  {currentUser.subtitle && (
+                    <p className="font-body text-body-xs text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {currentUser.subtitle}
+                    </p>
+                  )}
+                  {roleLabel && (
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded text-[11px] font-semibold tracking-wide uppercase bg-light-primary-container text-light-on-primary-container dark:bg-dark-primary-container dark:text-dark-primary">
+                      {roleLabel}
+                    </span>
+                  )}
+                </div>
+
+                {isAdmin && (
+                  <Link
+                    to={adminTo}
+                    role="menuitem"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-4 py-2 text-sm text-light-primary dark:text-dark-primary hover:bg-light-surface-container dark:hover:bg-dark-surface-hover font-medium transition-colors"
+                  >
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      admin_panel_settings
+                    </span>
+                    Admin Dashboard
+                  </Link>
+                )}
+
+                <Link
+                  to={profileTo}
+                  role="menuitem"
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-4 py-2 text-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container dark:hover:bg-dark-surface-hover transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    person
+                  </span>
+                  Profile
+                </Link>
+
+                {onLogout && (
+                  <>
+                    <hr className="my-1 border-light-outline/60 dark:border-dark-outline/60" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        onLogout();
+                      }}
+                      className="flex w-full items-center gap-2.5 px-4 py-2 text-sm text-alert hover:bg-alert/10 transition-colors text-left font-medium"
+                    >
+                      <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                        logout
+                      </span>
+                      Sign Out
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <Link
+            to={loginTo}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-md font-semibold bg-light-primary text-light-on-primary hover:opacity-90 dark:bg-dark-primary-container dark:text-dark-primary transition-opacity shrink-0"
+            aria-label="Sign In"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+              login
+            </span>
+            <span>Sign In</span>
+          </Link>
+        )}
       </div>
     </header>
   );

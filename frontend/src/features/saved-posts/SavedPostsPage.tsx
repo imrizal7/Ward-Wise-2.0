@@ -13,7 +13,7 @@ import { useSavedPosts } from './hooks/useSavedPosts';
 import type { SavedPostItem } from './types';
 
 export interface SavedPostsPageProps {
-  currentUser: UserSummary;
+  currentUser?: UserSummary;
 }
 
 export function SavedPostsPage({ currentUser }: SavedPostsPageProps) {

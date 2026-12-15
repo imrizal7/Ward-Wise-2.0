@@ -161,4 +161,45 @@ describe('Home Feed Feature (Phase 2)', () => {
     fireEvent.click(screen.getByRole('button', { name: /switch to dark theme/i }));
     expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
+
+  it('switches to Government Notices tab, displays notice details with document link, and shows clean empty state on filter', async () => {
+    renderHomeFeed();
+    await screen.findByText('Ramesh Adhikari');
+
+    // Switch to Government Notices tab
+    const noticeTab = screen.getByRole('tab', { name: /government notices/i });
+    expect(noticeTab).toBeInTheDocument();
+    fireEvent.click(noticeTab);
+
+    // Verify Government Notice details are visible
+    expect(screen.getByText('Ward 4 Municipal Office')).toBeInTheDocument();
+    expect(
+      screen.getByText('Official Notice: Property Tax Assessment & Citizen Rebate Guidelines 2081'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Timely tax clearance discounts of 10% are applicable/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Ward 4, Dhulikhel/i)).toBeInTheDocument();
+
+    // Verify Document link
+    const docLink = screen.getByRole('link', { name: /view original document/i });
+    expect(docLink).toBeInTheDocument();
+    expect(docLink).toHaveAttribute('href', expect.stringContaining('unsplash.com'));
+
+    // Ordinary posts like Ramesh Adhikari or Nirmala Poudel should be filtered out
+    expect(screen.queryByText('Ramesh Adhikari')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nirmala Poudel')).not.toBeInTheDocument();
+
+    // Search inside Government Notices for non-existent text -> clean empty state
+    fireEvent.click(screen.getByRole('button', { name: 'Search feed' }));
+    const searchInput = screen.getByPlaceholderText(/filter posts by keyword/i);
+    fireEvent.change(searchInput, { target: { value: 'nonexistent-notice-xyz' } });
+
+    expect(screen.getByText('No matching posts found')).toBeInTheDocument();
+
+    // Switch back to For You
+    fireEvent.click(screen.getByRole('tab', { name: 'For You' }));
+    fireEvent.change(searchInput, { target: { value: '' } });
+    expect(await screen.findByText('Ramesh Adhikari')).toBeInTheDocument();
+  });
 });

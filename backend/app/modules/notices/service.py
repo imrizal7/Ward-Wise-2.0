@@ -495,10 +495,34 @@ class NoticeService:
         current_status = NoticeStatus(draft.status)
         validate_notice_transition(current_status, NoticeStatus.PUBLISHED)
 
-        # 1. Create canonical post via PostService
+        # 1. Find original document if available
+        doc_id = None
+        if draft.extraction_id:
+            ext_res = await db.execute(
+                select(ExtractionResult).where(ExtractionResult.id == draft.extraction_id)
+            )
+            ext = ext_res.scalar_one_or_none()
+            if ext:
+                doc_id = ext.document_id
+
+        # 2. Create canonical post via PostService
+        from backend.app.models.post import PostType, PostVisibility, PostScope
         post_payload = PostCreate(
+            type=PostType.NOTICE,
             content=draft.summary_nepali or draft.title_nepali,
             ward_number=draft.ward_number,
+            location_label=f"Ward {draft.ward_number}" if draft.ward_number else "Municipality",
+            scope=PostScope.WARD if draft.ward_number else PostScope.NATIONAL,
+            visibility=PostVisibility.PUBLIC,
+            media_category_label=f"Government Notice · {draft.issuer}",
+            media_headline=draft.title_nepali or draft.title_english,
+            media_summary=draft.summary_nepali or draft.summary_english,
+            media_attachments=[{
+                "type": "document",
+                "id": doc_id,
+                "url": f"/api/v1/notices/{draft.id}/document",
+                "label": "Original Scanned Notice",
+            }] if doc_id else [],
         )
         canonical_post = await post_service.create_post(
             db=db,
@@ -509,16 +533,6 @@ class NoticeService:
             system=True,
         )
         canonical_post_id = getattr(canonical_post, "id", str(canonical_post))
-
-        # 2. Find original document if available
-        doc_id = None
-        if draft.extraction_id:
-            ext_res = await db.execute(
-                select(ExtractionResult).where(ExtractionResult.id == draft.extraction_id)
-            )
-            ext = ext_res.scalar_one_or_none()
-            if ext:
-                doc_id = ext.document_id
 
         # 3. Create GovernmentNotice
         notice = GovernmentNotice(
