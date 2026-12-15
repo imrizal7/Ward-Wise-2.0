@@ -22,6 +22,8 @@ from fastapi import BackgroundTasks, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import backend.app.models.registry  # noqa: F401
+
 from backend.app.core.exceptions import (
     BadRequestException,
     ForbiddenException,

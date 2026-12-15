@@ -14,6 +14,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, Query, Up
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import backend.app.models.registry  # noqa: F401
+
 logger = logging.getLogger("wardwise.notices.api")
 
 from backend.app.core.background import background_jobs
