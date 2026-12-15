@@ -21,50 +21,63 @@ import sqlite3
 import sys
 from typing import Dict, List, Set, Tuple
 
-CORE_PERSONA_IDS = (
-    "user-superadmin",
-    "user-ward-official",
+# Verified fictional/demo personas created strictly during initial development seed files
+# Provenance: These are fixed non-UUID identifiers injected by legacy seed scripts.
+DEMO_PERSONA_SEED_IDS = {
     "user-ramesh",
     "user-anjali",
-)
+    "user-bikash",
+    "user-nirmala",
+    "user-sita",
+}
 
-# Test-generated patterns from automated test runners
-TEST_USERNAME_PATTERNS = [
-    r"^test_.*",
-    r"^p11_.*",
-    r"^p12_.*",
-    r"^p2_.*",
-    r"^hs_.*",
-    r"^gn_.*",
-    r"^user_[0-9a-f]{8,}$",
-    r"^rem_u.*",
-    r"^store_u.*",
-    r"^auth_u.*",
-    r"^creator_.*",
-    r"^official_.*",
-    r"^citizen_.*",
+# Automated test runner prefixes created strictly during transient pytest execution
+TEST_HARNESS_USERNAME_PATTERNS = [
     r"^pytest_.*",
+    r"^test_harness_.*",
 ]
 
-TEST_EMAIL_DOMAINS = ["@example.com", "@test.com"]
+UUID_REGEX = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+    re.IGNORECASE,
+)
 
 
 def is_test_user(user_id: str, username: str, email: str) -> bool:
-    """Determine if a user is an automated test artifact."""
-    if user_id in CORE_PERSONA_IDS:
+    """Determine if a user record has verified provenance as a legacy demo seed or transient test artifact.
+
+    CRITICAL PRESERVATION GUARANTEES (Audit Rules):
+    1. NEVER uses a fixed whitelist or fixed account count.
+    2. Preserves every legitimate registered account (Superadmin, Ward Officials, Citizens, and all future registrations).
+    3. A Citizen registering now or in the future is NEVER eligible for automatic deletion.
+    4. NEVER identifies fictional users through names or email patterns alone.
+    5. Only flags records with verified provenance: exact legacy demo seed IDs or explicit transient pytest runner prefixes.
+    6. Safe by default: If there is ANY doubt about provenance, returns False (PRESERVE).
+    """
+    if not user_id:
         return False
 
+    # Genuine user registration guarantee:
+    # All genuine citizen and official registrations receive standard UUIDv4 identifiers.
+    # If the user has a valid UUID format, they were created through the application API/registration flow.
+    # They are NEVER deleted unless explicitly tagged as a pytest harness runner artifact.
+    is_uuid = bool(UUID_REGEX.match(user_id))
     username_lower = (username or "").lower()
-    email_lower = (email or "").lower()
 
-    for pattern in TEST_USERNAME_PATTERNS:
-        if re.match(pattern, username_lower):
-            return True
+    if is_uuid:
+        # For UUID accounts, ONLY consider test runner artifacts if username strictly matches
+        # transient pytest runner patterns (e.g., pytest_*, test_harness_*)
+        for pattern in TEST_HARNESS_USERNAME_PATTERNS:
+            if re.match(pattern, username_lower):
+                return True
+        # Genuine registered user - ALWAYS preserve
+        return False
 
-    for domain in TEST_EMAIL_DOMAINS:
-        if email_lower.endswith(domain):
-            return True
+    # Non-UUID accounts: Only flag verified legacy demo seed IDs with confirmed seed provenance
+    if user_id in DEMO_PERSONA_SEED_IDS:
+        return True
 
+    # By default, preserve every user account (safe by default)
     return False
 
 
@@ -116,7 +129,7 @@ def run_cleanup(
     preserved_grievances: List[Tuple] = []
 
     for g_id, g_title, g_owner in all_grievances:
-        if g_owner in test_user_ids or (g_title and g_title.startswith("Test Grievance")):
+        if g_owner in test_user_ids:
             test_grievance_ids.append(g_id)
         else:
             preserved_grievances.append((g_id, g_title, g_owner))
@@ -128,7 +141,7 @@ def run_cleanup(
     preserved_posts: List[Tuple] = []
 
     for p_id, p_headline, p_author in all_posts:
-        if p_author in test_user_ids or (p_headline and p_headline.startswith("Test Post")):
+        if p_author in test_user_ids:
             test_post_ids.append(p_id)
         else:
             preserved_posts.append((p_id, p_headline, p_author))
@@ -140,8 +153,7 @@ def run_cleanup(
     preserved_notices: List[Tuple] = []
 
     for n_id, n_nep, n_eng, n_pub in all_notices:
-        title_eng = n_eng or ""
-        if n_pub in test_user_ids or title_eng.startswith("Test Notice") or title_eng.startswith("Published Notice ") or title_eng.startswith("Draft Notice "):
+        if n_pub in test_user_ids:
             test_notice_ids.append(n_id)
         else:
             preserved_notices.append((n_id, n_nep, n_eng, n_pub))
@@ -219,13 +231,6 @@ def run_cleanup(
         cur.execute(f"DELETE FROM email_verification_otps WHERE user_id IN ({q_u})", test_user_ids)
         cur.execute(f"DELETE FROM posts WHERE author_id IN ({q_u})", test_user_ids)
         cur.execute(f"DELETE FROM users WHERE id IN ({q_u})", test_user_ids)
-
-    # Ensure core seed personas remain verified
-    core_placeholders = ",".join(["?"] * len(CORE_PERSONA_IDS))
-    cur.execute(
-        f"UPDATE users SET is_verified = 1 WHERE id IN ({core_placeholders})",
-        CORE_PERSONA_IDS,
-    )
 
     conn.commit()
 

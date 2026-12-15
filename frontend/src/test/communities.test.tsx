@@ -9,8 +9,82 @@ import {
   communitiesMockAdapter,
   resetCommunitiesMockStore,
   type CommunitiesAdapter,
+  type Community,
 } from '@/features/communities';
 import type { UserSummary } from '@/types/common';
+
+const TEST_COMMUNITIES: Community[] = [
+  {
+    id: 'comm-kathmandu-valley',
+    slug: 'kathmandu-valley-updates',
+    name: 'Kathmandu Valley Updates',
+    description: 'Transit updates and civic notices across Kathmandu, Lalitpur, and Bhaktapur.',
+    category: 'local',
+    coverImageUrl: 'data:image/svg+xml;utf8,<svg></svg>',
+    locationLabel: 'Kathmandu, Lalitpur & Bhaktapur',
+    province: 'Bagmati Province',
+    memberCount: 12900,
+    postsPerDay: 54,
+    accessType: 'public',
+    membershipStatus: 'joined',
+  },
+  {
+    id: 'comm-nepal-roads',
+    slug: 'nepal-road-infrastructure',
+    name: 'Nepal Road & Infrastructure',
+    description: 'Highway advisories, bridge notices, and roadworks tracking across provinces.',
+    category: 'civic',
+    coverImageUrl: 'data:image/svg+xml;utf8,<svg></svg>',
+    locationLabel: 'Nationwide Highways',
+    province: 'Bagmati Province',
+    memberCount: 18200,
+    postsPerDay: 41,
+    accessType: 'restricted',
+    membershipStatus: 'not_joined',
+  },
+  {
+    id: 'comm-pokhara-lakes',
+    slug: 'pokhara-phewa-conservation',
+    name: 'Pokhara & Phewa Conservation',
+    description: 'Cleanups and environmental initiatives in Kaski.',
+    category: 'environment',
+    coverImageUrl: 'data:image/svg+xml;utf8,<svg></svg>',
+    locationLabel: 'Pokhara, Kaski',
+    province: 'Gandaki Province',
+    memberCount: 5600,
+    postsPerDay: 23,
+    accessType: 'public',
+    membershipStatus: 'not_joined',
+  },
+  {
+    id: 'comm-koshi-tech',
+    slug: 'eastern-nepal-civic-tech',
+    name: 'Eastern Nepal Civic Tech',
+    description: 'Open data and municipal tech in Eastern Nepal.',
+    category: 'technology',
+    coverImageUrl: 'data:image/svg+xml;utf8,<svg></svg>',
+    locationLabel: 'Biratnagar & Dharan',
+    province: 'Koshi Province',
+    memberCount: 3100,
+    postsPerDay: 19,
+    accessType: 'public',
+    membershipStatus: 'not_joined',
+  },
+  {
+    id: 'comm-dhulikhel',
+    slug: 'dhulikhel-community',
+    name: 'Dhulikhel Community',
+    description: 'Local municipal announcements and ward updates for Dhulikhel residents.',
+    category: 'local',
+    coverImageUrl: 'data:image/svg+xml;utf8,<svg></svg>',
+    locationLabel: 'Dhulikhel, Kavrepalanchok',
+    province: 'Bagmati Province',
+    memberCount: 4280,
+    postsPerDay: 38,
+    accessType: 'public',
+    membershipStatus: 'joined',
+  },
+];
 
 const TEST_USER: UserSummary = {
   id: 'user-sita',
@@ -33,7 +107,14 @@ function renderCommunitiesPage(adapter: CommunitiesAdapter = communitiesMockAdap
 
 describe('Community Discovery Feature (Phase 1)', () => {
   beforeEach(() => {
-    resetCommunitiesMockStore();
+    resetCommunitiesMockStore(TEST_COMMUNITIES);
+  });
+
+  it('renders clean empty state when no communities exist in database', async () => {
+    resetCommunitiesMockStore([]);
+    renderCommunitiesPage();
+    expect(screen.getByLabelText('Loading communities')).toBeInTheDocument();
+    expect(await screen.findByText('No communities available yet')).toBeInTheDocument();
   });
 
   it('renders loading state and then nationwide communities across provinces', async () => {

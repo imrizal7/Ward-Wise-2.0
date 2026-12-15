@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import { apiClient } from '@/services/apiClient';
 import type { Community, CommunityAccessType, CommunityCategory } from '@/features/communities';
 import { ExploreContext, type ExploreContextValue } from './explore-context';
 import { exploreMockAdapter } from './services/exploreMockAdapter';
@@ -72,8 +72,7 @@ export function ExploreProvider({
 
   const useLiveApi =
     import.meta.env.MODE !== 'test' &&
-    adapter === exploreMockAdapter &&
-    Boolean(getStoredAccessToken());
+    adapter === exploreMockAdapter;
 
   const reload = useCallback(async () => {
     setIsLoading(true);
@@ -139,12 +138,12 @@ export function ExploreProvider({
           setPosts(mappedPosts);
           setCommunities(mappedCommunities);
           setPeople([]);
-        } catch {
-          const payload = await adapter.fetchExplore();
-          setTrending(payload.trending);
-          setPosts(payload.posts);
-          setCommunities(payload.communities);
-          setPeople(payload.people);
+        } catch (apiErr) {
+          setError(apiErr instanceof Error ? apiErr.message : 'Unable to load explore.');
+          setTrending([]);
+          setPosts([]);
+          setCommunities([]);
+          setPeople([]);
         }
       } else {
         const payload = await adapter.fetchExplore();

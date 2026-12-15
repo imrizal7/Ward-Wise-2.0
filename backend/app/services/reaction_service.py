@@ -73,6 +73,18 @@ class ReactionService:
             try:
                 await db.commit()
                 is_active = True
+                if post.author_id and post.author_id != user.id:
+                    from backend.app.core.events import event_bus
+                    await event_bus.emit(
+                        "post.reaction",
+                        {
+                            "author_id": post.author_id,
+                            "user_id": user.id,
+                            "actor_name": user.full_name or user.username,
+                            "post_id": post.id,
+                            "reaction_type": rtype,
+                        },
+                    )
             except IntegrityError:
                 await db.rollback()
                 is_active = True
@@ -123,6 +135,18 @@ class ReactionService:
             try:
                 await db.commit()
                 is_active = True
+                if post.author_id and post.author_id != user.id:
+                    from backend.app.core.events import event_bus
+                    await event_bus.emit(
+                        "post.reaction",
+                        {
+                            "author_id": post.author_id,
+                            "user_id": user.id,
+                            "actor_name": user.full_name or user.username,
+                            "post_id": post.id,
+                            "reaction_type": rtype,
+                        },
+                    )
             except IntegrityError:
                 await db.rollback()
                 is_active = True

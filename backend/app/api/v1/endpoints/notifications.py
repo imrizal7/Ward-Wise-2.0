@@ -58,7 +58,9 @@ async def mark_notification_read(
 ) -> bool:
     """Mark a specific notification as read."""
     service = NotificationService(db)
-    return await service.mark_as_read(recipient_id=current_user.id, notification_id=notification_id)
+    result = await service.mark_as_read(recipient_id=current_user.id, notification_id=notification_id)
+    await db.commit()
+    return result
 
 
 @router.post("/read-all", response_model=MarkReadResponse)
@@ -68,7 +70,9 @@ async def mark_all_read(
 ) -> MarkReadResponse:
     """Mark all notifications as read for current user."""
     service = NotificationService(db)
-    return await service.mark_all_as_read(recipient_id=current_user.id)
+    result = await service.mark_all_as_read(recipient_id=current_user.id)
+    await db.commit()
+    return result
 
 
 @router.get("/preferences", response_model=NotificationPreferenceSchema)

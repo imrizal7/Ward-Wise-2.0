@@ -165,17 +165,29 @@ export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeF
         <FeedErrorState message={error} onRetry={() => void reload()} />
       ) : filteredPosts.length === 0 ? (
         <FeedEmptyState
-          title={searchQuery ? 'No matching posts found' : 'No posts in Following yet'}
+          title={
+            searchQuery
+              ? 'No matching posts found'
+              : activeTab === 'for-you'
+                ? 'No community posts yet'
+                : 'No posts in Following yet'
+          }
           description={
             searchQuery
               ? `No feed posts matched "${searchQuery}". Try clearing your search or switching to the national For You feed.`
-              : 'Follow community members or switch back to the For You national feed to see updates across Nepal.'
+              : activeTab === 'for-you'
+                ? 'Be the first to share an update!'
+                : 'Follow community members or switch back to the For You national feed to see updates across Nepal.'
           }
-          actionLabel="Show national feed"
-          onAction={() => {
-            setSearchQuery('');
-            setActiveTab('for-you');
-          }}
+          actionLabel={activeTab === 'following' ? 'Show national feed' : undefined}
+          onAction={
+            activeTab === 'following'
+              ? () => {
+                  setSearchQuery('');
+                  setActiveTab('for-you');
+                }
+              : undefined
+          }
         />
       ) : (
         filteredPosts.map((post) => {

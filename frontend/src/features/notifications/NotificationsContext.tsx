@@ -30,13 +30,18 @@ export function NotificationsProvider({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const useLiveApi = adapter === notificationsMockAdapter && Boolean(getStoredAccessToken());
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === notificationsMockAdapter;
 
   const loadNotifications = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
       if (useLiveApi) {
+        if (!getStoredAccessToken()) {
+          setItems([]);
+          setPreferences(DEFAULT_PREFERENCES);
+          return;
+        }
         const rawItems = await apiClient.get<
           Array<{
             id: string;

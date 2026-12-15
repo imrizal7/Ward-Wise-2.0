@@ -4,7 +4,6 @@
  */
 
 export * from './types';
-export * from './mockData';
 export * from './components/GeminiContextHeader';
 export * from './components/GeminiSourcePostPreview';
 export * from './components/GeminiSummaryCard';

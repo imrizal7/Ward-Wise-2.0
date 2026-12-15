@@ -4,7 +4,7 @@
  */
 
 export * from './types';
-export * from './mockData';
+export * from './constants';
 export * from './components/HelloSarkarHeader';
 export * from './components/DraftStatusNotice';
 export * from './components/EvidenceAttachmentCard';

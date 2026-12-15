@@ -44,3 +44,14 @@ export interface NoticeFilterState {
   ward: string; // 'all' or specific ward number
   sortBy: 'latest' | 'oldest' | 'priority';
 }
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  all: 'All Notices',
+  announcement: 'Government Announcement',
+  'public-safety': 'Public Safety',
+  education: 'Education',
+  health: 'Health',
+  infrastructure: 'Infrastructure',
+  'local-administration': 'Local Administration',
+};
+

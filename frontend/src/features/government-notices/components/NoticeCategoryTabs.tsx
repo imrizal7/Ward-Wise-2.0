@@ -1,6 +1,6 @@
 import React from 'react';
 import { NoticeCategory } from '../types';
-import { CATEGORY_LABELS } from '../mockData';
+import { CATEGORY_LABELS } from '../types';
 
 interface NoticeCategoryTabsProps {
   activeCategory: NoticeCategory;

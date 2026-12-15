@@ -6,7 +6,7 @@ import { DraftStatusNotice } from '../components/DraftStatusNotice';
 import { GrievanceForm } from '../components/GrievanceForm';
 import { HandoffChecklist } from '../components/HandoffChecklist';
 import { SourcePostExcerptCard } from '../components/SourcePostExcerptCard';
-import { mockHelloSarkarData } from '../mockData';
+import { DEFAULT_HELLO_SARKAR_DATA } from '../constants';
 import { ImageLightbox } from '@/components/common/ImageLightbox';
 import {
   HelloSarkarInitialData,
@@ -32,27 +32,23 @@ export const HelloSarkarPage: React.FC<HelloSarkarPageProps> = ({
 
   const resolvedData: HelloSarkarInitialData = initialData ?? {
     postId: postId ?? 'new',
-    sourcePost: mockHelloSarkarData.sourcePost,
-    evidence: mockHelloSarkarData.evidence,
-    categories: mockHelloSarkarData.categories,
-    authoritySuggestions: mockHelloSarkarData.authoritySuggestions,
-    defaultValues: postId
-      ? mockHelloSarkarData.defaultValues
-      : {
-          title: navState?.draftTitle ?? '',
-          category: mockHelloSarkarData.categories[0] ?? 'Roads & Public Infrastructure',
-          authority: 'Dhulikhel Municipality Ward No. 4 Office',
-          province: 'Bagmati Province',
-          districtMunicipality: 'Kavrepalanchok · Dhulikhel',
-          ward: 'Ward 4',
-          description: navState?.draftContent ?? '',
-          consentChecked: false,
-        },
-    checklist: mockHelloSarkarData.checklist,
+    categories: DEFAULT_HELLO_SARKAR_DATA.categories,
+    authoritySuggestions: DEFAULT_HELLO_SARKAR_DATA.authoritySuggestions,
+    defaultValues: {
+      title: navState?.draftTitle ?? '',
+      category: DEFAULT_HELLO_SARKAR_DATA.categories[0] ?? 'Roads & Public Infrastructure',
+      authority: 'Dhulikhel Municipality Ward No. 4 Office',
+      province: 'Bagmati Province',
+      districtMunicipality: 'Kavrepalanchok · Dhulikhel',
+      ward: 'Ward 4',
+      description: navState?.draftContent ?? '',
+      consentChecked: false,
+    },
+    checklist: DEFAULT_HELLO_SARKAR_DATA.checklist,
   };
 
   const [activeTab, setActiveTab] = useState<'submit' | 'my-grievances'>('submit');
-  const [data] = useState<HelloSarkarInitialData>(resolvedData);
+  const data = resolvedData;
   const [myGrievances, setMyGrievances] = useState<GrievanceItem[]>([]);
   const [isLoadingGrievances, setIsLoadingGrievances] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -443,7 +439,7 @@ export const HelloSarkarPage: React.FC<HelloSarkarPageProps> = ({
           <HandoffChecklist />
 
           {/* Source Post Summary Excerpt (only when linked from a post) */}
-          {postId ? <SourcePostExcerptCard post={data.sourcePost} /> : null}
+          {data.sourcePost ? <SourcePostExcerptCard post={data.sourcePost} /> : null}
         </aside>
       </div>
 

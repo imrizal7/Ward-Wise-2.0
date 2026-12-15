@@ -77,8 +77,8 @@ export interface ChecklistItem {
 
 export interface HelloSarkarInitialData {
   postId: string;
-  sourcePost: SourcePostSummary;
-  evidence: AttachedEvidence;
+  sourcePost?: SourcePostSummary;
+  evidence?: AttachedEvidence;
   categories: string[];
   authoritySuggestions: string[];
   defaultValues: GrievanceFormData;

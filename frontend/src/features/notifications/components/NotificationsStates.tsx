@@ -66,13 +66,13 @@ export function NotificationsEmptyState({
           notifications_none
         </span>
         <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-          {hasFilter ? 'No notifications in this filter' : 'You are all caught up'}
+          {hasFilter ? 'No notifications in this filter' : 'No notifications yet'}
         </h2>
       </div>
       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
         {hasFilter
           ? 'Switch back to All to review recent and earlier activity.'
-          : 'New community replies, announcements, and civic reminders will appear here.'}
+          : 'You have no notifications right now. New community replies, reactions, announcements, and civic alerts will appear here.'}
       </p>
       {hasFilter ? (
         <Button variant="secondary" size="sm" onClick={onResetFilter}>

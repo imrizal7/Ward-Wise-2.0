@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import { apiClient } from '@/services/apiClient';
 import {
   CommunitiesContext,
   type CategoryFilter,
@@ -68,7 +68,7 @@ export function CommunitiesProvider({
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailNotFound, setDetailNotFound] = useState<boolean>(false);
 
-  const useLiveApi = adapter === communitiesMockAdapter && Boolean(getStoredAccessToken());
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === communitiesMockAdapter;
 
   const reload = useCallback(async () => {
     setIsLoading(true);

@@ -34,8 +34,64 @@ from backend.app.modules.grievances.models import Grievance, GrievanceEvent, Gri
 from backend.app.modules.notifications.models import Notification
 
 
+from backend.app.models.user import User, UserRole
+from backend.app.core.security import get_password_hash
+
+
 @pytest.mark.asyncio
-async def test_complete_hello_sarkar_14_step_workflow():
+async def test_complete_hello_sarkar_14_step_workflow(db_session):
+    # Seed isolated test users into test database
+    u1 = User(
+        id="user-ramesh",
+        email="ramesh@example.com",
+        username="ramesh_adhikari",
+        full_name="Ramesh Adhikari",
+        hashed_password=get_password_hash("Password123!"),
+        role=UserRole.CITIZEN,
+        is_active=True,
+        is_verified=True,
+        municipality="Dhulikhel",
+        ward_number=4,
+    )
+    u2 = User(
+        id="user-anjali",
+        email="anjali@example.com",
+        username="anjali_tamang",
+        full_name="Anjali Tamang",
+        hashed_password=get_password_hash("Password123!"),
+        role=UserRole.CITIZEN,
+        is_active=True,
+        is_verified=True,
+        municipality="Lalitpur",
+        ward_number=2,
+    )
+    u3 = User(
+        id="user-ward-official",
+        email="ward4@dhulikhel.gov.np",
+        username="ward4_official",
+        full_name="Ward 4 Officer",
+        hashed_password=get_password_hash("WardPass123!"),
+        role=UserRole.WARD_OFFICIAL,
+        is_active=True,
+        is_verified=True,
+        municipality="Dhulikhel",
+        ward_number=4,
+    )
+    u4 = User(
+        id="user-superadmin",
+        email="admin@wardwise.gov.np",
+        username="superadmin",
+        full_name="Super Admin",
+        hashed_password=get_password_hash("AdminPass123!"),
+        role=UserRole.SUPER_ADMIN,
+        is_active=True,
+        is_verified=True,
+        municipality="Dhulikhel",
+        ward_number=4,
+    )
+    db_session.add_all([u1, u2, u3, u4])
+    await db_session.commit()
+
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # =========================================================================
@@ -317,12 +373,39 @@ async def test_complete_hello_sarkar_14_step_workflow():
 
 
 @pytest.mark.asyncio
-async def test_hello_sarkar_security_matrix():
+async def test_hello_sarkar_security_matrix(db_session):
     """Verify backend authorization boundaries:
     - Citizen cannot self-resolve or modify status.
     - Ward Official cannot access queues for other wards.
     - Citizens cannot access admin endpoints.
     """
+    u1 = User(
+        id="user-ramesh",
+        email="ramesh@example.com",
+        username="ramesh_adhikari",
+        full_name="Ramesh Adhikari",
+        hashed_password=get_password_hash("Password123!"),
+        role=UserRole.CITIZEN,
+        is_active=True,
+        is_verified=True,
+        municipality="Dhulikhel",
+        ward_number=4,
+    )
+    u3 = User(
+        id="user-ward-official",
+        email="ward4@dhulikhel.gov.np",
+        username="ward4_official",
+        full_name="Ward 4 Officer",
+        hashed_password=get_password_hash("WardPass123!"),
+        role=UserRole.WARD_OFFICIAL,
+        is_active=True,
+        is_verified=True,
+        municipality="Dhulikhel",
+        ward_number=4,
+    )
+    db_session.add_all([u1, u3])
+    await db_session.commit()
+
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # Citizen 1 login

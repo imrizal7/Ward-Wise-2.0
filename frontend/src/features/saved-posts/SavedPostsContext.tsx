@@ -56,13 +56,18 @@ export function SavedPostsProvider({
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const useLiveApi = adapter === savedPostsMockAdapter && Boolean(getStoredAccessToken());
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === savedPostsMockAdapter;
 
   const loadSavedPosts = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
       if (useLiveApi) {
+        if (!getStoredAccessToken()) {
+          setItems([]);
+          setCollections([]);
+          return;
+        }
         const res = await apiClient.get<SavedPostsApiResponse>('/saved-posts/');
         const mapped: SavedPostItem[] = (res.items || []).map((p) => ({
           id: p.id,

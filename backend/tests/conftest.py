@@ -1,10 +1,17 @@
 import asyncio
 import os
+
+# Guarantee test isolation: ensure tests never touch the production/runtime database
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test_wardwise.db"
+os.environ["ENVIRONMENT"] = "test"
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from backend.app.core.config import settings
+settings.DATABASE_URL = "sqlite+aiosqlite:///./test_wardwise.db"
+settings.ENVIRONMENT = "test"
 from backend.app.db.base import Base
 from backend.app.db.session import get_db
 from backend.app.main import app

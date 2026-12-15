@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import { apiClient } from '@/services/apiClient';
 import { GovernmentNotice, NoticeCategory, NoticeFilterState, NoticePriority } from '../types';
-import { MOCK_GOVERNMENT_NOTICES } from '../mockData';
 import { NoticeCard } from '../components/NoticeCard';
 import { NoticeSearch } from '../components/NoticeSearch';
 import { NoticeCategoryTabs } from '../components/NoticeCategoryTabs';
@@ -61,9 +60,9 @@ export const GovernmentNoticesPage: React.FC<GovernmentNoticesPageProps> = ({
   onSelectNotice,
   onNavigateBack,
 }) => {
-  const isLive = initialNotices === undefined && Boolean(getStoredAccessToken());
+  const isLive = initialNotices === undefined;
   const [notices, setNotices] = useState<GovernmentNotice[]>(
-    initialNotices ?? (isLive ? [] : MOCK_GOVERNMENT_NOTICES),
+    initialNotices ?? [],
   );
   const [filters, setFilters] = useState<NoticeFilterState>(DEFAULT_FILTERS);
 

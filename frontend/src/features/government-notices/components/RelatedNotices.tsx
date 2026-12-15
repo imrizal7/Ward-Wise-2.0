@@ -1,6 +1,6 @@
 import React from 'react';
 import { GovernmentNotice } from '../types';
-import { CATEGORY_LABELS } from '../mockData';
+import { CATEGORY_LABELS } from '../types';
 import { NoticePriorityBadge } from './NoticePriorityBadge';
 
 interface RelatedNoticesProps {

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { getStoredAccessToken } from '@/services/apiClient';
 import { HomeFeedContext, type HomeFeedContextValue } from './home-feed-context';
 import {
   addCommentInApi,
@@ -40,18 +39,26 @@ export function HomeFeedProvider({
   const [activeTab, setActiveTab] = useState<FeedTab>(defaultTab);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const useLiveApi = adapter === homeFeedMockAdapter && Boolean(getStoredAccessToken());
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === homeFeedMockAdapter;
 
   const loadFeed = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
       if (useLiveApi) {
-        const livePosts = await fetchFeedFromApi();
-        setPosts(livePosts);
-        setUpcomingEvents([]);
-        setSuggestedCommunities([]);
-        setSuggestedPeople([]);
+        try {
+          const livePosts = await fetchFeedFromApi();
+          setPosts(livePosts);
+          setUpcomingEvents([]);
+          setSuggestedCommunities([]);
+          setSuggestedPeople([]);
+        } catch (apiErr) {
+          setError(apiErr instanceof Error ? apiErr.message : 'Unable to load feed.');
+          setPosts([]);
+          setUpcomingEvents([]);
+          setSuggestedCommunities([]);
+          setSuggestedPeople([]);
+        }
       } else {
         const payload = await adapter.fetchFeed();
         setPosts(payload.posts);

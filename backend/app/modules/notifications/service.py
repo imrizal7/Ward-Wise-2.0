@@ -85,11 +85,11 @@ class NotificationService:
 
         # Standard notification creation
         notification = Notification(
-            recipient_id=payload.recipient_id,
+            recipient_id=payload.recipient_id or payload.recipient_user_id,
             type=payload.type,
-            actor_id=payload.actor_id,
+            actor_id=payload.actor_id or payload.actor_user_id,
             target_type=payload.target_type,
-            target_id=payload.target_id,
+            target_id=payload.target_id or payload.entity_id,
             payload=payload.payload,
             group_key=payload.group_key,
         )
@@ -291,6 +291,7 @@ class NotificationEventSubscriber:
         if not author_id or author_id == actor_id:
             return
 
+        actor_name = payload.get("actor_name", "A citizen")
         async with self.session_factory() as db:
             service = NotificationService(db)
             await service.create_notification(
@@ -300,10 +301,15 @@ class NotificationEventSubscriber:
                     actor_id=actor_id,
                     target_type="post",
                     target_id=payload["post_id"],
-                    payload={"reaction_type": payload.get("reaction_type", "like")},
+                    payload={
+                        "reaction_type": payload.get("reaction_type", "like"),
+                        "actor_name": actor_name,
+                        "message": f"{actor_name} reacted to your post.",
+                    },
                     group_key=f"post:{payload['post_id']}:reactions",
                 )
             )
+            await db.commit()
 
     async def handle_post_comment(self, event_type: str, payload: Dict[str, Any]) -> None:
         """Notify post author of comment."""
@@ -312,6 +318,7 @@ class NotificationEventSubscriber:
         if not author_id or author_id == actor_id:
             return
 
+        actor_name = payload.get("actor_name", "A citizen")
         async with self.session_factory() as db:
             service = NotificationService(db)
             await service.create_notification(
@@ -321,7 +328,11 @@ class NotificationEventSubscriber:
                     actor_id=actor_id,
                     target_type="post",
                     target_id=payload["post_id"],
-                    payload={"comment_id": payload.get("comment_id")},
+                    payload={
+                        "comment_id": payload.get("comment_id"),
+                        "actor_name": actor_name,
+                        "message": f"{actor_name} commented on your post.",
+                    },
                     group_key=f"post:{payload['post_id']}:comments",
                 )
             )
@@ -429,6 +440,8 @@ class NotificationEventSubscriber:
         if not owner_id or not grievance_id:
             return
 
+        status_val = payload.get("status", "updated")
+        ref_num = payload.get("reference_number") or grievance_id[:8]
         async with self.session_factory() as db:
             service = NotificationService(db)
             await service.create_notification(
@@ -440,7 +453,9 @@ class NotificationEventSubscriber:
                     payload={
                         "grievance_id": grievance_id,
                         "event": event_type,
-                        "status": payload.get("status", "updated"),
+                        "status": status_val,
+                        "actor_name": "Ward Official",
+                        "message": f"Your grievance #{ref_num} was updated to {status_val.upper()}.",
                     },
                     group_key=f"grievance:{grievance_id}:{event_type}",
                 )

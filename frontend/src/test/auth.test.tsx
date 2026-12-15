@@ -289,7 +289,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
     await waitFor(() => {
       expect(window.location.pathname).toBe('/explore');
       expect(window.location.search).toBe('?tab=local');
-      expect(screen.getByRole('heading', { name: /explore/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /^explore nepal$/i })).toBeInTheDocument();
     });
     citizenRender.unmount();
 
@@ -332,7 +332,7 @@ describe('Frontend Authentication & Admin Route Protection', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: /explore/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /^explore nepal$/i })).toBeInTheDocument();
     });
   });
 

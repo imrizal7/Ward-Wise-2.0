@@ -8,7 +8,6 @@ import { GeminiSourcePostPreview } from '../components/GeminiSourcePostPreview';
 import { GeminiSummaryCard } from '../components/GeminiSummaryCard';
 import { GeminiVerificationCard } from '../components/GeminiVerificationCard';
 import { GeminiQACard } from '../components/GeminiQACard';
-import { mockSourcePost, mockGeminiInsights } from '../mockData';
 import { SourcePost, GeminiInsightsData } from '../types';
 
 export interface GeminiInsightsPageProps {
@@ -54,10 +53,11 @@ export const GeminiInsightsPage: React.FC<GeminiInsightsPageProps> = ({
   onShare,
 }) => {
   const isLive = Boolean(postId) && !initialPost && Boolean(getStoredAccessToken());
-  const [post, setPost] = useState<SourcePost>(initialPost ?? mockSourcePost);
-  const [insights, setInsights] = useState<GeminiInsightsData>(initialInsights ?? mockGeminiInsights);
+  const [post, setPost] = useState<SourcePost | null>(initialPost ?? null);
+  const [insights, setInsights] = useState<GeminiInsightsData | null>(initialInsights ?? null);
   const [loading, setLoading] = useState(isLive);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!isLive || !postId) return;
@@ -121,7 +121,7 @@ export const GeminiInsightsPage: React.FC<GeminiInsightsPageProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [isLive, postId]);
+  }, [isLive, postId, reloadKey]);
 
   const handleLike = () => {
     setPost((prev) =>
@@ -180,16 +180,25 @@ export const GeminiInsightsPage: React.FC<GeminiInsightsPageProps> = ({
       <div className="w-full max-w-3xl mx-auto px-md sm:px-lg py-lg">
         <Card className="p-lg space-y-3 text-center">
           <h1 className="font-title text-title-md text-light-on-surface">
-            Unable to load Gemini Insights
+            Gemini Insights Unavailable
           </h1>
-          <p className="text-sm text-red-700">{error ?? 'Post content could not be found.'}</p>
-          <button
-            type="button"
-            onClick={handleDefaultBack}
-            className="rounded border border-light-outline px-4 py-2 text-sm font-medium"
-          >
-            Go Back
-          </button>
+          <p className="text-sm text-red-700">{error ?? 'Unable to retrieve Gemini AI insights for this post at this time.'}</p>
+          <div className="flex justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setReloadKey((k) => k + 1)}
+              className="rounded bg-light-primary px-4 py-2 text-sm font-semibold text-light-on-primary hover:opacity-90"
+            >
+              Retry Analysis
+            </button>
+            <button
+              type="button"
+              onClick={handleDefaultBack}
+              className="rounded border border-light-outline px-4 py-2 text-sm font-medium hover:bg-black/5 dark:hover:bg-white/5"
+            >
+              Go Back
+            </button>
+          </div>
         </Card>
       </div>
     );

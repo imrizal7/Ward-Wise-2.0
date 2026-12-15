@@ -20,7 +20,7 @@ export function ProfileProvider({
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<ProfileTab>('posts');
 
-  const useLiveApi = adapter === profileMockAdapter && Boolean(getStoredAccessToken());
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === profileMockAdapter;
 
   const loadProfile = useCallback(
     async (profileId?: string) => {
@@ -29,6 +29,10 @@ export function ProfileProvider({
       try {
         if (useLiveApi) {
           const isMe = !profileId;
+          if (isMe && !getStoredAccessToken()) {
+            setProfile(null);
+            return;
+          }
           let fullUser: AuthUser | null = null;
           let targetId = profileId;
           let displayName = 'WardWise User';

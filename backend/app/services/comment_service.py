@@ -72,6 +72,19 @@ class CommentService:
         await db.commit()
         await db.refresh(db_comment)
 
+        if post.author_id and post.author_id != author.id:
+            from backend.app.core.events import event_bus
+            await event_bus.emit(
+                "post.comment",
+                {
+                    "author_id": post.author_id,
+                    "user_id": author.id,
+                    "actor_name": author.full_name or author.username,
+                    "post_id": post.id,
+                    "comment_id": db_comment.id,
+                },
+            )
+
         return CommentResponse(
             id=db_comment.id,
             postId=db_comment.post_id,

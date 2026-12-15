@@ -428,7 +428,7 @@ export function LoginPage() {
                 autoComplete="username"
                 value={emailOrUsername}
                 onChange={(e) => setEmailOrUsername(e.target.value)}
-                placeholder="e.g. ramesh@example.com or ramesh_adhikari"
+                placeholder="e.g. citizen@wardwise.gov.np or your_username"
                 required
               />
 

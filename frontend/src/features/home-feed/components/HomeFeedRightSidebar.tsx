@@ -40,33 +40,39 @@ export function HomeFeedRightSidebar({
           </Link>
         </div>
 
-        <ul className="flex flex-col gap-xs">
-          {events.map((eventItem) => (
-            <li key={eventItem.id}>
-              <Link
-                to={eventItem.to}
-                className="flex items-start gap-sm p-xs rounded hover:bg-light-surface-hover dark:hover:bg-dark-surface-hover transition-colors duration-state-change"
-              >
-                <div className="w-10 h-10 rounded bg-light-surface-hover dark:bg-dark-surface-hover border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface flex flex-col items-center justify-center shrink-0">
-                  <span className="font-body text-body-md-strong leading-none tabular-nums">
-                    {eventItem.day}
-                  </span>
-                  <span className="font-label text-label-xs text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase leading-none">
-                    {eventItem.month}
-                  </span>
-                </div>
-                <div className="min-w-0">
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    {eventItem.timeAndPlace}
-                  </p>
-                  <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
-                    {eventItem.title}
-                  </p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {events.length === 0 ? (
+          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No upcoming events scheduled.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-xs">
+            {events.map((eventItem) => (
+              <li key={eventItem.id}>
+                <Link
+                  to={eventItem.to}
+                  className="flex items-start gap-sm p-xs rounded hover:bg-light-surface-hover dark:hover:bg-dark-surface-hover transition-colors duration-state-change"
+                >
+                  <div className="w-10 h-10 rounded bg-light-surface-hover dark:bg-dark-surface-hover border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface flex flex-col items-center justify-center shrink-0">
+                    <span className="font-body text-body-md-strong leading-none tabular-nums">
+                      {eventItem.day}
+                    </span>
+                    <span className="font-label text-label-xs text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase leading-none">
+                      {eventItem.month}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {eventItem.timeAndPlace}
+                    </p>
+                    <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
+                      {eventItem.title}
+                    </p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       {/* Suggested Communities */}
@@ -83,38 +89,44 @@ export function HomeFeedRightSidebar({
           </Link>
         </div>
 
-        <ul className="flex flex-col gap-sm">
-          {suggestedCommunities.map((community) => (
-            <li key={community.id} className="flex items-center justify-between gap-sm">
-              <Link to={community.to} className="flex items-center gap-sm min-w-0">
-                <UserAvatar
-                  name={community.name}
-                  src={community.avatarUrl}
-                  size="md"
-                  shape="rounded"
-                />
-                <div className="min-w-0">
-                  <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
-                    {community.name}
-                  </p>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    {community.meta}
-                  </p>
-                </div>
-              </Link>
+        {suggestedCommunities.length === 0 ? (
+          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No suggested communities yet.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-sm">
+            {suggestedCommunities.map((community) => (
+              <li key={community.id} className="flex items-center justify-between gap-sm">
+                <Link to={community.to} className="flex items-center gap-sm min-w-0">
+                  <UserAvatar
+                    name={community.name}
+                    src={community.avatarUrl}
+                    size="md"
+                    shape="rounded"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
+                      {community.name}
+                    </p>
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {community.meta}
+                    </p>
+                  </div>
+                </Link>
 
-              <Button
-                type="button"
-                variant={community.isJoined ? 'secondary' : 'subtle'}
-                size="sm"
-                onClick={() => onToggleJoinCommunity(community.id)}
-                className="shrink-0 px-md"
-              >
-                {community.isJoined ? 'Joined' : 'Join'}
-              </Button>
-            </li>
-          ))}
-        </ul>
+                <Button
+                  type="button"
+                  variant={community.isJoined ? 'secondary' : 'subtle'}
+                  size="sm"
+                  onClick={() => onToggleJoinCommunity(community.id)}
+                  className="shrink-0 px-md"
+                >
+                  {community.isJoined ? 'Joined' : 'Join'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
 
       {/* People You May Know */}

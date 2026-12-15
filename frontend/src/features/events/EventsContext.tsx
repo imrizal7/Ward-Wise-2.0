@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import { apiClient } from '@/services/apiClient';
 import {
   EventsContext,
   type EventCategoryFilter,
@@ -46,7 +46,7 @@ export function EventsProvider({
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
-  const useLiveApi = adapter === eventsMockAdapter && Boolean(getStoredAccessToken());
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === eventsMockAdapter;
 
   const reload = useCallback(async () => {
     setIsLoading(true);

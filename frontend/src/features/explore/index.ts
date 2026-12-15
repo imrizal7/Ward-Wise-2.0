@@ -28,7 +28,7 @@ export {
   TrendingDiscussionsCard,
   type TrendingDiscussionsCardProps,
 } from './components/TrendingDiscussionsCard';
-export { exploreMockAdapter } from './services/exploreMockAdapter';
+export { exploreMockAdapter, resetExploreMockStore } from './services/exploreMockAdapter';
 export {
   EXPLORE_CATEGORY_LABELS,
   type ExploreAdapter,

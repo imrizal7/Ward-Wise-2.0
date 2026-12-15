@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { apiClient, getStoredAccessToken } from '@/services/apiClient';
+import { apiClient } from '@/services/apiClient';
 import { GovernmentNotice, NoticeCategory, NoticePriority } from '../types';
-import { MOCK_GOVERNMENT_NOTICES } from '../mockData';
 import { NoticeDetailHeader } from '../components/NoticeDetailHeader';
 import { NoticeMetadataCard } from '../components/NoticeMetadataCard';
 import { NoticeContent } from '../components/NoticeContent';
@@ -40,7 +39,7 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
   onNavigateBack,
   onNavigateToNotice,
 }) => {
-  const isLive = allNotices === undefined && Boolean(getStoredAccessToken());
+  const isLive = allNotices === undefined;
   const [liveNotice, setLiveNotice] = useState<GovernmentNotice | null>(null);
   const [loading, setLoading] = useState(isLive && Boolean(noticeId));
 
@@ -99,15 +98,15 @@ export const NoticeDetailPage: React.FC<NoticeDetailPageProps> = ({
   }, [isLive, noticeId]);
 
   const resolvedNotices = useMemo(
-    () => allNotices ?? (isLive ? (liveNotice ? [liveNotice] : []) : MOCK_GOVERNMENT_NOTICES),
-    [allNotices, isLive, liveNotice],
+    () => allNotices ?? (liveNotice ? [liveNotice] : []),
+    [allNotices, liveNotice],
   );
 
-  // Resolve notice by noticeId or fallback to the first notice if no ID is passed (demo mode)
+  // Resolve notice by noticeId
   const currentNotice = useMemo(() => {
     if (isLive) return liveNotice;
     if (!noticeId) {
-      return resolvedNotices[0] || null;
+      return null;
     }
     return resolvedNotices.find((n) => n.id === noticeId) || null;
   }, [isLive, liveNotice, noticeId, resolvedNotices]);

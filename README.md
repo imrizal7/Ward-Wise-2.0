@@ -11,7 +11,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/styling-Tailwind%20CSS-38B2AC.svg)](https://tailwindcss.com/)
 [![AI Engine](https://img.shields.io/badge/AI-Google%20Gemini%203.8%20Flash-orange.svg)](https://ai.google.dev/)
 [![Email Provider](https://img.shields.io/badge/Email-Resend%20API-black.svg)](https://resend.com/)
-[![Tests](https://img.shields.io/badge/tests-174%20passed%20(pytest)%20%7C%2080%20passed%20(vitest)-success.svg)](https://github.com/imrizal7/Ward-Wise-2.0)
+[![Tests](https://img.shields.io/badge/tests-195%20passed%20(pytest)%20%7C%2082%20passed%20(vitest)-success.svg)](https://github.com/imrizal7/Ward-Wise-2.0)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 ---
@@ -337,10 +337,10 @@ The database is pre-seeded with standardized accounts for evaluation:
 
 WardWise 2.0 maintains rigorous testing across backend security boundaries, cryptographic auth policies, and frontend rendering flows.
 
-### Backend Test Suite (174 Tests Passed)
+### Backend Test Suite (195 Tests Passed)
 ```bash
 # Run complete pytest suite from repository root
-pytest backend/tests/ -v
+pytest backend/tests/ -q
 
 # Run authentication and 8-digit OTP security tests specifically
 pytest backend/tests/test_auth.py -v
@@ -350,7 +350,7 @@ pytest backend/tests/test_admin_backend_phase2_ocr_integration.py -v
 pytest backend/tests/test_admin_backend_phase4_lifecycle.py -v
 ```
 
-### Frontend Test Suite (80 Tests Passed)
+### Frontend Test Suite (82 Tests Passed)
 ```bash
 cd frontend
 
@@ -411,7 +411,7 @@ Ward-Wise-2.0/
 │   │   │   └── notices/             # Gemini OCR adapter, extraction, translation, drafts
 │   │   └── api/
 │   │       └── v1/endpoints/        # REST routes (auth, notices, grievances, communities)
-│   └── tests/                       # 174 automated Pytest regression tests
+│   └── tests/                       # 195 automated Pytest regression tests
 │
 ├── frontend/                        # React 19 + TypeScript + Vite 6 Application
 │   ├── package.json                 # Frontend dependencies and scripts
