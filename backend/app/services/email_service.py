@@ -175,7 +175,8 @@ class EmailService:
                 return True
 
         # 2. SMTP delivery (supports local Mailpit on localhost:1025 or cloud SMTP)
-        if settings.SMTP_HOST:
+        # In development without an external provider, only attempt SMTP if not falling back or if SMTP is explicitly configured
+        if settings.SMTP_HOST and (settings.SMTP_USER or settings.ENVIRONMENT == "production"):
             delivered = await asyncio.to_thread(
                 self._send_via_smtp_sync, to_email, subject, body_text, body_html
             )
@@ -183,10 +184,11 @@ class EmailService:
                 self._record_audit_event(to_email, subject, email_type, "delivered_smtp")
                 return True
 
-        # 3. Development / Demo Console Capture (when DEV_EMAIL_CAPTURE is enabled)
-        if settings.DEV_EMAIL_CAPTURE and settings.ENVIRONMENT != "production":
+        # 3. Development / Demo Console Capture (when DEV_EMAIL_CAPTURE is enabled or in development without configured keys)
+        if (settings.DEV_EMAIL_CAPTURE or settings.ENVIRONMENT != "production"):
             if test_otp:
                 logger.info(f"📧 [DEV EMAIL CAPTURE] Recipient: {to_email} | 8-Digit Verification Code: {test_otp}")
+                print(f"\n======================================================\n📧 [WARDWISE VERIFICATION CODE]\nRecipient: {to_email}\nCode: {test_otp}\n======================================================\n")
             if not delivered:
                 self._record_audit_event(to_email, subject, email_type, "delivered_dev_capture")
                 return True
