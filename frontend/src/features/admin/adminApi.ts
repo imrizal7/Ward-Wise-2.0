@@ -142,3 +142,81 @@ export async function getNoticeAuditTrail(noticeId: string): Promise<NoticeAudit
   return apiRequest<NoticeAuditLogItem[]>(`/notices/${encodeURIComponent(noticeId)}/audit-trail`);
 }
 
+export interface OfficialGrievanceItem {
+  id: string;
+  owner_id?: string;
+  citizen_name?: string;
+  reference_number?: string | null;
+  title: string;
+  description: string;
+  category: string;
+  authority: string;
+  ward_number?: number | null;
+  status: string;
+  status_notes?: string | null;
+  attachments?: string[];
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface GrievanceStats {
+  total_count: number;
+  submitted_count: number;
+  under_review_count: number;
+  in_progress_count: number;
+  resolved_count: number;
+  rejected_count: number;
+  ward_filter?: number | null;
+  by_ward: Record<number, number>;
+}
+
+export interface ListGrievancesParams {
+  status?: string;
+  ward_number?: number;
+  q?: string;
+}
+
+export async function listOfficialGrievanceQueue(
+  params: ListGrievancesParams = {},
+): Promise<OfficialGrievanceItem[]> {
+  const search = new URLSearchParams();
+  if (params.status) search.set('status', params.status);
+  if (params.ward_number !== undefined) search.set('ward_number', String(params.ward_number));
+  if (params.q) search.set('q', params.q);
+  const qs = search.toString();
+  return apiRequest<OfficialGrievanceItem[]>(`/hello-sarkar/admin/queue${qs ? `?${qs}` : ''}`);
+}
+
+export async function getGrievanceStats(ward_number?: number): Promise<GrievanceStats> {
+  const search = new URLSearchParams();
+  if (ward_number !== undefined) search.set('ward_number', String(ward_number));
+  const qs = search.toString();
+  return apiRequest<GrievanceStats>(`/hello-sarkar/admin/stats${qs ? `?${qs}` : ''}`);
+}
+
+export async function reviewGrievanceStatus(
+  grievanceId: string,
+  status: string,
+  statusNotes?: string,
+): Promise<OfficialGrievanceItem> {
+  return apiRequest<OfficialGrievanceItem>(
+    `/hello-sarkar/admin/${encodeURIComponent(grievanceId)}/status`,
+    {
+      method: 'PATCH',
+      body: { status, status_notes: statusNotes || null },
+    },
+  );
+}
+
+export interface OfficialGrievanceEvent {
+  id: string;
+  grievance_id: string;
+  actor_id: string;
+  action: string;
+  metadata_json?: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export async function getGrievanceEvents(grievanceId: string): Promise<OfficialGrievanceEvent[]> {
+  return apiRequest<OfficialGrievanceEvent[]>(`/hello-sarkar/${encodeURIComponent(grievanceId)}/events`);
+}

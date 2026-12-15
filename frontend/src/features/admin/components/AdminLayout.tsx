@@ -5,6 +5,7 @@ import { useAuth } from '@/features/auth';
 
 const NAV_ITEMS = [
   { label: 'Overview', to: '/admin' },
+  { label: 'Grievance Queue', to: '/admin/grievances' },
   { label: 'Notice Queue', to: '/admin/notices' },
   { label: 'Upload Notice', to: '/admin/upload' },
   { label: 'Publication History', to: '/admin/history' },

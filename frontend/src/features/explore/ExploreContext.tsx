@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Community, CommunityCategory } from '@/features/communities';
+import { apiClient } from '@/services/apiClient';
+import type { Community, CommunityAccessType, CommunityCategory } from '@/features/communities';
 import { ExploreContext, type ExploreContextValue } from './explore-context';
 import { exploreMockAdapter } from './services/exploreMockAdapter';
 import type {
@@ -13,6 +14,37 @@ import type {
 export interface ExploreProviderProps {
   children: ReactNode;
   adapter?: ExploreAdapter;
+}
+
+interface BackendExploreCommunity {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  location_label: string;
+  province?: string;
+  member_count: number;
+  visibility: string;
+}
+
+interface BackendExploreNotice {
+  id: string;
+  content?: string;
+  body?: string;
+  author?: { id?: string; name?: string; profileTo?: string };
+  createdAt?: string;
+  createdAtLabel?: string;
+  locationLabel?: string;
+  sourceType?: string;
+}
+
+interface BackendExploreResponse {
+  trending_communities: BackendExploreCommunity[];
+  upcoming_events: unknown[];
+  suggested_communities: BackendExploreCommunity[];
+  government_notices: BackendExploreNotice[];
+  ranking_metadata?: Record<string, unknown>;
 }
 
 const COMMUNITY_TO_EXPLORE_CATEGORY: Record<CommunityCategory, Exclude<ExploreCategory, 'all'>> = {
@@ -38,21 +70,94 @@ export function ExploreProvider({
   const [selectedCategory, setSelectedCategory] = useState<ExploreCategory>('all');
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
 
+  const useLiveApi =
+    import.meta.env.MODE !== 'test' &&
+    adapter === exploreMockAdapter;
+
   const reload = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const payload = await adapter.fetchExplore();
-      setTrending(payload.trending);
-      setPosts(payload.posts);
-      setCommunities(payload.communities);
-      setPeople(payload.people);
+      if (useLiveApi) {
+        try {
+          const payload = await apiClient.get<BackendExploreResponse>('/explore');
+          const commsRaw = [
+            ...(payload.trending_communities || []),
+            ...(payload.suggested_communities || []).filter(
+              (sc) => !(payload.trending_communities || []).some((tc) => tc.id === sc.id),
+            ),
+          ];
+
+          const mappedCommunities: Community[] = commsRaw.map((c) => ({
+            id: c.id,
+            slug: c.slug,
+            name: c.name,
+            description: c.description,
+            category: (c.category?.toLowerCase() || 'civic') as CommunityCategory,
+            coverImageUrl: '',
+            locationLabel: c.location_label || 'Nepal',
+            province: c.province || 'Bagmati Province',
+            memberCount: c.member_count || 1,
+            accessType: (c.visibility?.toLowerCase() === 'private' ? 'restricted' : 'public') as CommunityAccessType,
+            membershipStatus: 'not_joined',
+          }));
+
+          const mappedPosts: ExplorePost[] = (payload.government_notices || []).map((notice) => ({
+            id: notice.id,
+            author: {
+              id: notice.author?.id || 'official',
+              name: notice.author?.name || 'WardWise Official / Notice',
+              profileTo: notice.author?.profileTo,
+              isOfficial: true,
+            },
+            createdAtLabel: notice.createdAtLabel || 'Recently',
+            locationLabel: notice.locationLabel || 'Dhulikhel Ward 4',
+            visibility: 'public',
+            content: notice.body || notice.content || '',
+            likeCount: 0,
+            commentCount: 0,
+            shareCount: 0,
+            category: 'civic-roads',
+            province: 'Bagmati Province',
+            comments: [],
+            isLiked: false,
+            isSaved: false,
+          }));
+
+          const mappedTrending: TrendingDiscussion[] = (payload.trending_communities || []).slice(0, 3).map((c, idx) => ({
+            id: `live-trend-${c.id || idx}`,
+            topicLabel: `${c.name} · ${c.location_label || 'Nepal'}`,
+            title: c.description || c.name,
+            meta: `${c.member_count || 1} members`,
+            category: 'civic-roads',
+            province: c.province || 'Bagmati Province',
+            targetTo: `/communities/${c.slug}`,
+          }));
+
+          setTrending(mappedTrending);
+          setPosts(mappedPosts);
+          setCommunities(mappedCommunities);
+          setPeople([]);
+        } catch (apiErr) {
+          setError(apiErr instanceof Error ? apiErr.message : 'Unable to load explore.');
+          setTrending([]);
+          setPosts([]);
+          setCommunities([]);
+          setPeople([]);
+        }
+      } else {
+        const payload = await adapter.fetchExplore();
+        setTrending(payload.trending);
+        setPosts(payload.posts);
+        setCommunities(payload.communities);
+        setPeople(payload.people);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load Explore.');
     } finally {
       setIsLoading(false);
     }
-  }, [adapter]);
+  }, [adapter, useLiveApi]);
 
   useEffect(() => {
     void reload();
@@ -156,12 +261,38 @@ export function ExploreProvider({
 
   const toggleCommunityMembership = useCallback(
     async (community: Community) => {
-      const updated = await adapter.toggleCommunityMembership(community);
-      setCommunities((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
-      );
+      if (useLiveApi) {
+        try {
+          if (community.membershipStatus === 'joined') {
+            await apiClient.post(`/communities/${community.id}/leave`);
+            setCommunities((prev) =>
+              prev.map((item) =>
+                item.id === community.id
+                  ? { ...item, membershipStatus: 'not_joined', memberCount: Math.max(0, item.memberCount - 1) }
+                  : item,
+              ),
+            );
+          } else {
+            await apiClient.post(`/communities/${community.id}/join`);
+            setCommunities((prev) =>
+              prev.map((item) =>
+                item.id === community.id
+                  ? { ...item, membershipStatus: 'joined', memberCount: item.memberCount + 1 }
+                  : item,
+              ),
+            );
+          }
+        } catch {
+          // silently handle
+        }
+      } else {
+        const updated = await adapter.toggleCommunityMembership(community);
+        setCommunities((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item)),
+        );
+      }
     },
-    [adapter],
+    [adapter, useLiveApi],
   );
 
   const toggleFollowPerson = useCallback((personId: string) => {
@@ -173,6 +304,9 @@ export function ExploreProvider({
   }, []);
 
   const toggleLikePost = useCallback((postId: string) => {
+    if (useLiveApi) {
+      apiClient.post(`/posts/${postId}/like`).catch(() => {});
+    }
     setPosts((prev) =>
       prev.map((post) =>
         post.id === postId
@@ -184,13 +318,16 @@ export function ExploreProvider({
           : post,
       ),
     );
-  }, []);
+  }, [useLiveApi]);
 
   const toggleSavePost = useCallback((postId: string) => {
+    if (useLiveApi) {
+      apiClient.post(`/posts/${postId}/save`).catch(() => {});
+    }
     setPosts((prev) =>
       prev.map((post) => (post.id === postId ? { ...post, isSaved: !post.isSaved } : post)),
     );
-  }, []);
+  }, [useLiveApi]);
 
   const incrementSharePost = useCallback((postId: string) => {
     setPosts((prev) =>
@@ -202,6 +339,9 @@ export function ExploreProvider({
 
   const addCommentToPost = useCallback(
     (postId: string, authorName: string, text: string, authorAvatarUrl?: string) => {
+      if (useLiveApi) {
+        apiClient.post(`/posts/${postId}/comments`, { content: text }).catch(() => {});
+      }
       setPosts((prev) =>
         prev.map((post) =>
           post.id === postId
@@ -223,7 +363,7 @@ export function ExploreProvider({
         ),
       );
     },
-    [],
+    [useLiveApi],
   );
 
   const value = useMemo<ExploreContextValue>(

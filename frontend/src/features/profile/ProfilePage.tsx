@@ -9,7 +9,7 @@ import { ProfileRightSidebar } from './components/ProfileRightSidebar';
 import { ProfileErrorState, ProfileLoadingSkeleton } from './components/ProfileStates';
 
 export interface ProfilePageProps {
-  currentUser?: UserSummary;
+  currentUser: UserSummary;
 }
 
 export function ProfilePage({ currentUser }: ProfilePageProps) {
@@ -48,6 +48,21 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
     );
   }
 
+  const isOwnDefaultProfile = !id && currentUser.id !== profile.id;
+  const displayProfile = isOwnDefaultProfile
+    ? {
+        ...profile,
+        id: currentUser.id,
+        name: currentUser.name,
+        avatarUrl: currentUser.avatarUrl,
+        location: currentUser.location ?? currentUser.subtitle,
+        roleTag: currentUser.subtitle ?? profile.roleTag,
+        bio: currentUser.subtitle ? `Signed in as ${currentUser.name} (${currentUser.subtitle}).` : profile.bio,
+        isOwnProfile: true,
+        posts: [],
+      }
+    : profile;
+
   const handleShare = (post: PostData) => {
     incrementSharePost(post.id);
     setStatusMessage(`Shared "${post.author.name}"'s post (session preview).`);
@@ -56,7 +71,7 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
   return (
     <>
       <ProfileHeader
-        profile={profile}
+        profile={displayProfile}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onToggleFollow={toggleFollowProfile}
@@ -87,8 +102,8 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
       ) : null}
 
       {activeTab === 'posts' ? (
-        profile.posts.length > 0 ? (
-          profile.posts.map((post) => (
+        displayProfile.posts.length > 0 ? (
+          displayProfile.posts.map((post) => (
             <PostCard
               key={post.id}
               post={post}
@@ -116,7 +131,7 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
               No posts yet
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {profile.name} has not shared any public posts yet.
+              {displayProfile.name} has not shared any public posts yet.
             </p>
           </Card>
         )
@@ -125,19 +140,19 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
       {activeTab === 'about' ? (
         <Card as="section" padding="lg" className="flex flex-col gap-sm">
           <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            About {profile.name}
+            About {displayProfile.name}
           </h2>
           <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-            {profile.bio}
+            {displayProfile.bio}
           </p>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-sm pt-sm border-t border-light-outline dark:border-dark-outline">
-            {profile.publicLocation ? (
+            {displayProfile.publicLocation ? (
               <div>
                 <dt className="font-label text-label-xs uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   Public Location
                 </dt>
                 <dd className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                  {profile.publicLocation}
+                  {displayProfile.publicLocation}
                 </dd>
               </div>
             ) : null}
@@ -146,7 +161,7 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
                 Member Since
               </dt>
               <dd className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                {profile.joinedLabel}
+                {displayProfile.joinedLabel}
               </dd>
             </div>
           </dl>
@@ -156,11 +171,11 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
       {activeTab === 'communities' ? (
         <Card as="section" padding="lg" className="flex flex-col gap-sm">
           <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            Communities ({profile.communities.length})
+            Communities ({displayProfile.communities.length})
           </h2>
-          {profile.communities.length > 0 ? (
+          {displayProfile.communities.length > 0 ? (
             <ul className="flex flex-col gap-sm">
-              {profile.communities.map((community) => (
+              {displayProfile.communities.map((community) => (
                 <li key={community.id}>
                   <Link
                     to={community.to}
@@ -199,11 +214,11 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
       {activeTab === 'followers' ? (
         <Card as="section" padding="lg" className="flex flex-col gap-sm">
           <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-            Followers ({profile.followerCount})
+            Followers ({displayProfile.followerCount})
           </h2>
-          {profile.followers.length > 0 ? (
+          {displayProfile.followers.length > 0 ? (
             <ul className="flex flex-col gap-sm">
-              {profile.followers.map((follower) => (
+              {displayProfile.followers.map((follower) => (
                 <li key={follower.id}>
                   <Link
                     to={follower.profileTo}
@@ -233,7 +248,7 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
       ) : null}
 
       {activeTab === 'saved' ? (
-        profile.isOwnProfile ? (
+        displayProfile.isOwnProfile ? (
           <div className="flex flex-col gap-md">
             <Card as="section" padding="lg" className="flex flex-wrap items-center justify-between gap-sm">
               <div>
@@ -251,7 +266,7 @@ export function ProfilePage({ currentUser }: ProfilePageProps) {
                 Open Saved Posts &gt;
               </Link>
             </Card>
-            {profile.savedPreviewPosts.map((post) => (
+            {displayProfile.savedPreviewPosts.map((post) => (
               <PostCard key={post.id} post={post} currentUser={currentUser} showCommentInput={false} />
             ))}
           </div>

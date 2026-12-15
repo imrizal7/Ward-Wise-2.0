@@ -44,9 +44,11 @@ async def get_current_user_optional(
 async def get_current_user(
     user: Optional[User] = Depends(get_current_user_optional),
 ) -> User:
-    """Enforce authenticated active user."""
+    """Enforce authenticated active and verified user."""
     if not user:
         raise UnauthorizedException("Authentication required")
+    if not user.is_verified:
+        raise ForbiddenException("Email verification required. Please verify your email first.")
     return user
 
 

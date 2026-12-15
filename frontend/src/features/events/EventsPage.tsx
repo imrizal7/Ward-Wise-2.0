@@ -29,10 +29,10 @@ export interface EventsPageProps {
 }
 
 const DEFAULT_USER: UserSummary = {
-  id: 'user-sita',
-  name: 'Sita Gurung',
-  subtitle: 'Nepal Community Member',
-  isOnline: true,
+  id: 'guest',
+  name: 'WardWise Citizen',
+  subtitle: 'Nepal Civic Portal',
+  isOnline: false,
 };
 
 function EventsContent({ currentUser = DEFAULT_USER }: { currentUser?: UserSummary }) {

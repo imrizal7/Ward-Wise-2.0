@@ -17,7 +17,7 @@ from backend.app.core.config import settings
 logger = logging.getLogger("wardwise.ai")
 T = TypeVar("T", bound=BaseModel)
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 
 
 class GeminiAdapter:
@@ -26,9 +26,9 @@ class GeminiAdapter:
     Reads API key strictly from server settings (TODO(contract: Config v1)).
     """
 
-    def __init__(self, api_key: Optional[str] = None, default_model: str = DEFAULT_MODEL):
+    def __init__(self, api_key: Optional[str] = None, default_model: Optional[str] = None):
         self.api_key = api_key or getattr(settings, "GEMINI_API_KEY", "")
-        self.default_model = default_model
+        self.default_model = default_model or getattr(settings, "GEMINI_MODEL", "") or getattr(settings, "GEMINI_MODEL_NAME", DEFAULT_MODEL)
         self._client = None
 
     def _get_client(self):
@@ -62,11 +62,16 @@ class GeminiAdapter:
                 # Run synchronous SDK call in thread pool to avoid blocking asyncio loop
                 return await asyncio.to_thread(func, *args, **kwargs)
             except Exception as e:
+                err_str = str(e)
+                # Fast fail on non-transient auth/permission errors
+                if any(x in err_str for x in ("401", "UNAUTHENTICATED", "403", "PERMISSION_DENIED", "API key not valid", "ACCESS_TOKEN_TYPE_UNSUPPORTED", "API_KEY_INVALID")):
+                    logger.error(f"Gemini API authentication/permission error: {err_str}")
+                    raise e
                 logger.warning(
-                    f"Gemini API attempt {attempt + 1}/{max_retries} failed: {str(e)}"
+                    f"Gemini API attempt {attempt + 1}/{max_retries} failed: {err_str}"
                 )
                 if attempt == max_retries - 1:
-                    logger.error(f"Gemini API invocation permanently failed: {str(e)}")
+                    logger.error(f"Gemini API invocation permanently failed: {err_str}")
                     raise e
                 await asyncio.sleep(backoff)
                 backoff *= 2.0

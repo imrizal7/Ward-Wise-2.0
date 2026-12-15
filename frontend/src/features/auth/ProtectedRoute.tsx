@@ -16,7 +16,7 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
 
   if (isLoading) {
     return (
-      <div className="min-h-[50vh] flex items-center justify-center bg-[#FCFAF2] px-4">
+      <div className="min-h-screen flex items-center justify-center bg-[#FCFAF2] px-4">
         <Card className="p-6 border border-[#E5E0D0] bg-white text-center">
           <p className="text-sm font-medium text-[#1E3D33]">Verifying your session...</p>
         </Card>

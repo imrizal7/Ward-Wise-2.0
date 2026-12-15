@@ -9,7 +9,7 @@ export {
   type SavedPostsRightSidebarProps,
 } from './components/SavedPostsRightSidebar';
 export { useSavedPosts } from './hooks/useSavedPosts';
-export { savedPostsMockAdapter } from './services/savedPostsMockAdapter';
+export { savedPostsMockAdapter, resetSavedPostsMockStore } from './services/savedPostsMockAdapter';
 export type {
   SavedCollection,
   SavedPostItem,

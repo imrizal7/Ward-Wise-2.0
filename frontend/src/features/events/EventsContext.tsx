@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { apiClient } from '@/services/apiClient';
 import {
   EventsContext,
   type EventCategoryFilter,
@@ -7,6 +8,7 @@ import {
 import { eventsMockAdapter } from './services/eventsMockAdapter';
 import type {
   CreateEventInput,
+  EventCategory,
   EventRsvpStatus,
   EventsAdapter,
   WardEvent,
@@ -15,6 +17,21 @@ import type {
 export interface EventsProviderProps {
   children: ReactNode;
   adapter?: EventsAdapter;
+}
+
+interface BackendEventResponse {
+  id: string;
+  title: string;
+  description: string;
+  starts_at: string;
+  ends_at: string;
+  location: string;
+  municipality: string;
+  category?: string;
+  going_count?: number;
+  interested_count?: number;
+  cover_image_url?: string;
+  user_rsvp_status?: string | null;
 }
 
 export function EventsProvider({
@@ -29,18 +46,48 @@ export function EventsProvider({
   const [selectedProvince, setSelectedProvince] = useState<string>('all');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
+  const useLiveApi = import.meta.env.MODE !== 'test' && adapter === eventsMockAdapter;
+
   const reload = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await adapter.fetchEvents();
-      setEvents(data);
+      if (useLiveApi) {
+        const data = await apiClient.get<BackendEventResponse[]>('/events');
+        const mapped: WardEvent[] = (data || []).map((e) => {
+          const d = new Date(e.starts_at);
+          return {
+            id: e.id,
+            slug: e.id,
+            title: e.title,
+            description: e.description,
+            coverImageUrl: e.cover_image_url || '',
+            category: (e.category?.toLowerCase() || 'civic') as EventCategory,
+            dateIso: e.starts_at.slice(0, 10),
+            day: String(d.getDate()),
+            month: d.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
+            startTime: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+            endTime: new Date(e.ends_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+            venue: e.location,
+            locationLabel: `${e.location}, ${e.municipality}`,
+            province: 'Bagmati Province',
+            organizerName: 'Ward Community Organizer',
+            goingCount: e.going_count || 0,
+            interestedCount: e.interested_count || 0,
+            rsvpStatus: e.user_rsvp_status === 'GOING' ? 'going' : e.user_rsvp_status === 'INTERESTED' ? 'interested' : 'none',
+          };
+        });
+        setEvents(mapped);
+      } else {
+        const data = await adapter.fetchEvents();
+        setEvents(data);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load events.');
     } finally {
       setIsLoading(false);
     }
-  }, [adapter]);
+  }, [adapter, useLiveApi]);
 
   useEffect(() => {
     void reload();

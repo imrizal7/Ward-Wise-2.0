@@ -28,10 +28,10 @@ export interface CommunityDetailPageProps {
 }
 
 const DEFAULT_CURRENT_USER: UserSummary = {
-  id: 'user-sita',
-  name: 'Sita Gurung',
-  subtitle: 'Nepal Community Member',
-  isOnline: true,
+  id: 'guest',
+  name: 'WardWise Citizen',
+  subtitle: 'Nepal Civic Portal',
+  isOnline: false,
 };
 
 function CommunityDetailContent({

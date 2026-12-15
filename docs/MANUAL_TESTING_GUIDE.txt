@@ -1,0 +1,345 @@
+================================================================================
+🏛️ WARDWISE 2.0 — COMPLETE MANUAL TESTING & EVALUATOR RUNBOOK
+================================================================================
+Project Repository: https://github.com/imrizal7/Ward-Wise-2.0.git
+Target Branch:      main (and submission/wardwise-final)
+Platform:           Nepal Civic Governance, Gemini 3.8 Flash OCR, Hello Sarkar CRM
+Date:               December 2026
+
+--------------------------------------------------------------------------------
+TABLE OF CONTENTS
+--------------------------------------------------------------------------------
+1. System Requirements & Quick Start (How to Run Backend & Frontend)
+2. Pre-seeded Accounts & Credentials (Admin, Ward Official, Citizen)
+3. Test Case 1: Citizen Registration with 8-Digit OTP & Profile Normalization
+4. Test Case 2: Password Recovery Flow with 8-Digit OTP & Session Revocation
+5. Test Case 3: Gemini 3.8 Flash Notice OCR & Translation (Admin Portal)
+6. Test Case 4: Hello Sarkar Grievance Submission with Multimodal AI (Citizen Portal)
+7. Test Case 5: Hello Sarkar Grievance Triage & Resolution (Official Portal)
+8. Test Case 6: Community Forums, Ward Events & Notification Dispatch
+9. Automated Test Verification (Pytest & Vitest)
+10. Bug & Feedback Reporting Template for Testers
+
+================================================================================
+1. SYSTEM REQUIREMENTS & QUICK START (HOW TO RUN)
+================================================================================
+
+PREREQUISITES:
+- Python 3.11+
+- Node.js 18+ & npm
+- Git
+- (Optional) Mailpit for viewing emails locally (or use Resend API key)
+
+--------------------------------------------------------------------------------
+TERMINAL 1 — BACKEND API SERVER (FastAPI)
+--------------------------------------------------------------------------------
+Open a terminal in the project root directory:
+
+# Navigate to backend directory
+cd backend
+
+# Create and activate Python virtual environment:
+# Windows (PowerShell):
+python -m venv venv
+.\venv\Scripts\activate
+
+# Linux / macOS:
+# python -m venv venv
+# source venv/bin/activate
+
+# Install all backend dependencies
+pip install -r requirements.txt
+
+# Configure environment file (if not already done)
+# Ensure backend/.env exists. Copy from backend/.env.example:
+# cp .env.example .env (or Copy-Item .env.example .env on PowerShell)
+
+# Run database schema migrations
+alembic upgrade head
+
+# Seed initial test data (Admin, Ward Officials, Citizens, Communities, Events)
+python -m app.initial_data
+
+# Launch FastAPI development server
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+>> Backend Server URL:    http://localhost:8000
+>> Interactive API Docs:  http://localhost:8000/docs
+>> ReDoc Specifications:  http://localhost:8000/redoc
+
+--------------------------------------------------------------------------------
+TERMINAL 2 — FRONTEND UI (React 19 + TypeScript + Vite 6)
+--------------------------------------------------------------------------------
+Open a second terminal in the project root directory:
+
+cd frontend
+
+# Install Node dependencies
+npm install
+
+# Start Vite frontend development server
+npm run dev
+
+>> Frontend Web UI URL:   http://localhost:5173
+
+--------------------------------------------------------------------------------
+TERMINAL 3 (OPTIONAL) — LOCAL EMAIL SINK (Mailpit)
+--------------------------------------------------------------------------------
+If you want to view verification and password reset emails locally without 
+consuming live Resend API quota:
+
+# Windows (if installed via Winget):
+mailpit
+
+# Or download from: https://github.com/axllent/mailpit/releases
+>> Mailpit Web Inbox:     http://localhost:8025
+>> SMTP Server Port:      localhost:1025
+
+(Note: All dispatched OTPs are also safely logged to the backend console in dev mode!)
+
+================================================================================
+2. PRE-SEEDED TEST ACCOUNTS & CREDENTIALS
+================================================================================
+
+Use these exact credentials to log in and test different user roles:
+
+--------------------------------------------------------------------------------
+ROLE A: SUPER ADMIN (Full Municipal Oversight & Approval Authority)
+--------------------------------------------------------------------------------
+Email / Username:  admin@wardwise.gov.np  (or: admin)
+Password:          Admin@123
+Permissions:       Full municipal administration, cross-ward grievance oversight,
+                   official notice review and publication approvals.
+
+--------------------------------------------------------------------------------
+ROLE B: WARD OFFICIAL (Ward 1 Officer)
+--------------------------------------------------------------------------------
+Email / Username:  ward1.officer@wardwise.gov.np  (or: ward1.officer)
+Password:          Officer@123
+Permissions:       Notice OCR upload and draft staging for Ward 1, Hello Sarkar
+                   grievance resolution for Ward 1, emergency announcement broadcast.
+
+--------------------------------------------------------------------------------
+ROLE C: PRE-VERIFIED CITIZEN (Ward 1 Resident)
+--------------------------------------------------------------------------------
+Email / Username:  citizen.verified@wardwise.gov.np  (or: citizen.verified)
+Password:          Citizen@123
+Permissions:       Ward notice feed browsing, Hello Sarkar grievance submission with
+                   photo attachments, community post authoring, event RSVPs.
+
+================================================================================
+3. TEST CASE 1: CITIZEN REGISTRATION & 8-DIGIT OTP VERIFICATION
+================================================================================
+Goal: Verify that new citizens must provide all 8 demographic fields, receive an
+      8-digit OTP, cannot bypass verification, and receive session tokens ONLY
+      after successful OTP entry.
+
+STEPS:
+1. Open browser to: http://localhost:5173
+2. Click "Sign In" in the top navigation bar, then click "Don't have an account? Sign Up".
+3. Fill out the registration form:
+   - Full Name:    Aayush Shrestha
+   - Username:     aayush_citizen
+   - Email:        aayush.test@wardwise.np  (or your real email)
+   - Password:     CitizenPass@123
+   - Province:     Bagmati
+   - District:     Kathmandu
+   - Municipality: Kathmandu Metropolitan City
+   - Ward Number:  1 (Must be an integer between 1 and 35)
+4. Click "Register Citizen Account".
+5. VERIFY: You are NOT automatically logged in (no JWT issued prematurely).
+   Instead, the UI transitions to the "Email Verification" screen.
+6. Retrieve the 8-digit OTP:
+   - Check the backend terminal console (logs the 8-digit code for dev testing) OR
+   - Check Mailpit Web Inbox at http://localhost:8025 OR your inbox if using Resend.
+7. TEST SECURITY EDGE CASES:
+   - Try entering a 6-digit code (e.g. "123456") ➔ System MUST reject with:
+     "Verification code must be exactly 8 numeric digits."
+   - Try entering non-numeric characters ➔ System MUST reject.
+8. Enter the exact 8-digit OTP and click "Verify Account".
+9. VERIFY: The account is activated, welcome toast/message appears, and you are 
+   now logged in with citizen privileges.
+10. Log out, then log back in with `aayush_citizen` and `CitizenPass@123` to confirm 
+    normal login works seamlessly for verified accounts.
+
+================================================================================
+4. TEST CASE 2: PASSWORD RECOVERY & SESSION REVOCATION
+================================================================================
+Goal: Verify that password reset uses strict 8-digit OTP, invalidates prior sessions,
+      and sends confirmation alerts.
+
+STEPS:
+1. Go to http://localhost:5173 and navigate to the "Sign In" page.
+2. Click "Forgot Password?".
+3. Enter: `citizen.verified@wardwise.gov.np` and click "Send Recovery Code".
+4. VERIFY: A generic confirmation toast appears:
+   "If an active, verified account matches that email, a verification code has been sent."
+5. Retrieve the 8-digit password reset OTP from Terminal 1 console or Mailpit (8025).
+6. In the modal/page, enter:
+   - 8-Digit Code: [Enter the 8 digits]
+   - New Password: NewPassword@123
+   - Confirm Password: NewPassword@123
+7. Click "Reset Password".
+8. VERIFY: Password resets successfully, notification email is dispatched, and you 
+   can now log in with `NewPassword@123`.
+9. (Security check) Attempting to use the old password `Citizen@123` MUST fail.
+
+================================================================================
+5. TEST CASE 3: GEMINI 3.8 FLASH NOTICE OCR & BILINGUAL TRANSLATION
+================================================================================
+Goal: Verify genuine AI multimodal extraction from Nepali municipal documents,
+      translation to English, and publication workflow.
+
+STEPS:
+1. Log in as Ward Official:
+   - Username: `ward1.officer@wardwise.gov.np`
+   - Password: `Officer@123`
+2. In the navigation bar, click "Admin Portal" (or go to http://localhost:5173/admin).
+3. Navigate to "Notice Management" ➔ "Upload Government Notice".
+4. Upload any Nepali tender notice image (PNG, JPG) or scanned document.
+   (Sample files are available in `backend/tests/fixtures/` or use any Nepali PDF/image).
+5. Enter title e.g. "Road Expansion & Drainage Tender - Ward 1".
+6. Click "Process with Gemini AI".
+7. VERIFY:
+   - Gemini 3.8 Flash extracts all 9 structured fields:
+     1. Ward Number
+     2. Who / Issuing Authority
+     3. What / Subject Matter
+     4. Where / Venue
+     5. When / Deadlines
+     6. Executive Description
+     7. Tender / Reference Number
+     8. Citizen Requirements
+     9. Official Contact Details
+   - A high-quality English translation is automatically generated.
+8. The Staged Notice Composer opens:
+   - Review and edit any field (e.g. adjust deadline or contact phone).
+   - Click "Save Draft".
+9. Log in as Super Admin (`admin@wardwise.gov.np` / `Admin@123`).
+10. Navigate to "Admin Portal" ➔ "Draft Reviews".
+11. Select the draft, review the original attachment side-by-side with the AI 
+    extraction, and click "Approve & Publish Notice".
+12. Log out and visit the public Citizen Feed at http://localhost:5173.
+13. VERIFY: The published notice is now live, visible to citizens, and displays 
+    the official seal and reference number.
+
+================================================================================
+6. TEST CASE 4: HELLO SARKAR GRIEVANCE REPORTING (CITIZEN PORTAL)
+================================================================================
+Goal: Test citizen incident reporting, image upload with Gemini AI categorization,
+      and real-time tracking.
+
+STEPS:
+1. Log in as Citizen:
+   - Username: `citizen.verified@wardwise.gov.np`
+   - Password: `Citizen@123` (or NewPassword@123 if reset)
+2. In top navigation, click "Hello Sarkar" (or go to http://localhost:5173/hello-sarkar).
+3. Click "Report New Grievance".
+4. Upload an image of public infrastructure damage (pothole, garbage, broken light).
+5. Click "Analyze Image with AI":
+   - VERIFY: Gemini 3.8 Flash inspects the photo and automatically populates:
+     * Suggested Title (e.g. "Severe road subsidence near Ward 1 temple")
+     * Municipal Category (e.g. "Roads & Infrastructure")
+     * Severity Rating with AI Confidence score
+6. Select Ward Number: 1.
+7. Add specific location details: "Opposite Ward 1 Community Health Post".
+8. Click "Submit Grievance to Hello Sarkar".
+9. VERIFY:
+   - A unique Grievance Tracking ID is generated (e.g. #HS-2026-W1-XXXX).
+   - The grievance card displays status badge: "SUBMITTED".
+   - Click on the photo thumbnail: Accessible Image Lightbox opens in full resolution
+     with dark blur backdrop and direct download button (press ESC to close).
+
+================================================================================
+7. TEST CASE 5: HELLO SARKAR TRIAGE & RESOLUTION (OFFICIAL PORTAL)
+================================================================================
+Goal: Verify ward official grievance triage, status lifecycle updates, and citizen
+      notification dispatch without PII leakage.
+
+STEPS:
+1. Log in as Ward 1 Officer (`ward1.officer@wardwise.gov.np` / `Officer@123`).
+2. Go to "Admin Portal" ➔ "Hello Sarkar Queue" (or /admin/grievances).
+3. Locate the newly submitted grievance from Test Case 4.
+4. Click "Review Grievance":
+   - Change Status from "SUBMITTED" to "IN_PROGRESS".
+   - Enter Official Action Note: "Road maintenance team dispatched for inspection."
+   - Click "Update Grievance Status".
+5. VERIFY: Status updates immediately in the official dashboard.
+6. Transition Status from "IN_PROGRESS" to "RESOLVED":
+   - Enter Resolution Summary: "Pothole filled with asphalt. Road cleared for traffic."
+   - Click "Confirm Resolution".
+7. Log out and log back in as the Citizen (`citizen.verified@wardwise.gov.np`).
+8. Click the Notification Bell icon in top navbar:
+   - VERIFY: A new notification has arrived stating:
+     "Your grievance #HS-2026-W1-XXXX has been updated to RESOLVED."
+   - Click the notification: Opens grievance detail showing the official resolution note!
+
+================================================================================
+8. TEST CASE 6: COMMUNITY FORUMS & WARD EVENTS
+================================================================================
+Goal: Verify citizen engagement, discussion threads, event capacity, and waitlists.
+
+STEPS:
+1. As a logged-in citizen, click "Communities" in the top navigation.
+2. Join "Ward 1 Clean & Green Initiative".
+3. Post a comment or question: "What is the plastic collection schedule this Saturday?"
+4. VERIFY: The post appears in the community feed with your citizen avatar and timestamp.
+5. Click "Events" in the top navigation bar.
+6. Find "Ward 1 Municipal Town Hall & Budget Review".
+7. Click "RSVP for Event":
+   - VERIFY: Your RSVP count updates in real-time.
+   - If capacity is reached, user is cleanly placed on the waitlist.
+
+================================================================================
+9. AUTOMATED REGRESSION TESTS (FOR DEVELOPERS & EVALUATORS)
+================================================================================
+To verify all 254 automated test cases across backend and frontend:
+
+--------------------------------------------------------------------------------
+BACKEND REGRESSION SUITE (174 Passed Tests)
+--------------------------------------------------------------------------------
+In the project root directory:
+
+pytest backend/tests/ -v
+
+Key suites tested:
+- test_auth.py: 8-digit OTP format, purpose separation, session revocation (14 tests)
+- test_admin_backend_phase2_ocr_integration.py: Gemini OCR & queue workers (8 tests)
+- test_admin_backend_phase4_lifecycle.py: 17-step notice approval lifecycle (2 tests)
+- test_hello_sarkar_workflow_mandatory.py: Grievance E2E & IDOR isolation (12 tests)
+- test_phase10_hello_sarkar.py: Privacy, PII defense & attachments (1 test)
+- All social, community, events, and security matrices (137 tests)
+
+--------------------------------------------------------------------------------
+FRONTEND REGRESSION SUITE (80 Passed Tests)
+--------------------------------------------------------------------------------
+In `frontend/` directory:
+
+npm run test        # Runs 80 Vitest integration tests (12 passed test suites)
+npm run typecheck   # Runs strict TypeScript checking (tsc -b --noEmit)
+npm run lint        # Runs ESLint static analysis
+npm run build       # Generates optimized production bundle in dist/
+
+================================================================================
+10. BUG & FEEDBACK REPORTING TEMPLATE
+================================================================================
+When your friends or teammates find any issue, ask them to copy and fill this:
+
+Tester Name:        ___________________________
+Date & Time:        ___________________________
+Browser / OS:       Chrome / Firefox / Edge on Windows / macOS / Linux
+User Role Tested:   [ ] Citizen   [ ] Ward Official   [ ] Super Admin
+Test Case #:        [ ] TC1 [ ] TC2 [ ] TC3 [ ] TC4 [ ] TC5 [ ] TC6
+
+Observed Behavior:
+--------------------------------------------------------------------------------
+
+Expected Behavior:
+--------------------------------------------------------------------------------
+
+Console / Terminal Errors (if any):
+--------------------------------------------------------------------------------
+
+================================================================================
+END OF RUNBOOK — WARDWISE 2.0
+================================================================================

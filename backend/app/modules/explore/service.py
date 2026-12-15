@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from backend.app.core.utils import format_relative_time
+import backend.app.models.registry  # noqa: F401
 from backend.app.models.post import Post, PostSourceType, PostStatus
 from backend.app.modules.communities.models import Community, CommunityVisibility
 from backend.app.modules.communities.schemas import CommunityResponse

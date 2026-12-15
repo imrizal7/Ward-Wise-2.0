@@ -77,46 +77,52 @@ export function ExploreRightSidebar({
           </Link>
         </div>
 
-        <ul className="flex flex-col gap-sm">
-          {communities.slice(0, 3).map((community) => {
-            const isJoined = community.membershipStatus === 'joined';
-            const isPending = community.membershipStatus === 'request_pending';
-            return (
-              <li key={community.id} className="flex items-center justify-between gap-sm">
-                <Link
-                  to={`${ROUTES.communities}/${community.slug}`}
-                  className="flex items-center gap-sm min-w-0"
-                >
-                  <UserAvatar
-                    name={community.name}
-                    src={community.coverImageUrl}
-                    size="md"
-                    shape="rounded"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
-                      {community.name}
-                    </p>
-                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                      {community.province.replace(' Province', '')} ·{' '}
-                      {(community.memberCount / 1000).toFixed(1).replace(/\.0$/, '')}k
-                    </p>
-                  </div>
-                </Link>
+        {communities.length === 0 ? (
+          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No suggested communities yet.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-sm">
+            {communities.slice(0, 3).map((community) => {
+              const isJoined = community.membershipStatus === 'joined';
+              const isPending = community.membershipStatus === 'request_pending';
+              return (
+                <li key={community.id} className="flex items-center justify-between gap-sm">
+                  <Link
+                    to={`${ROUTES.communities}/${community.slug}`}
+                    className="flex items-center gap-sm min-w-0"
+                  >
+                    <UserAvatar
+                      name={community.name}
+                      src={community.coverImageUrl}
+                      size="md"
+                      shape="rounded"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
+                        {community.name}
+                      </p>
+                      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                        {community.province.replace(' Province', '')} ·{' '}
+                        {(community.memberCount / 1000).toFixed(1).replace(/\.0$/, '')}k
+                      </p>
+                    </div>
+                  </Link>
 
-                <Button
-                  type="button"
-                  variant={isJoined ? 'secondary' : 'subtle'}
-                  size="sm"
-                  onClick={() => onToggleJoinCommunity(community)}
-                  className="shrink-0 px-md"
-                >
-                  {isJoined ? 'Joined' : isPending ? 'Pending' : 'Join'}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+                  <Button
+                    type="button"
+                    variant={isJoined ? 'secondary' : 'subtle'}
+                    size="sm"
+                    onClick={() => onToggleJoinCommunity(community)}
+                    className="shrink-0 px-md"
+                  >
+                    {isJoined ? 'Joined' : isPending ? 'Pending' : 'Join'}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
 
       {/* Suggested People */}
@@ -127,38 +133,44 @@ export function ExploreRightSidebar({
           </h2>
         </div>
 
-        <ul className="flex flex-col gap-sm">
-          {people.slice(0, 3).map((person) => (
-            <li key={person.id} className="flex items-center justify-between gap-sm">
-              <Link to={person.profileTo} className="flex items-center gap-sm min-w-0">
-                <UserAvatar
-                  name={person.name}
-                  src={person.avatarUrl}
-                  size="md"
-                  online={person.isOnline}
-                />
-                <div className="min-w-0">
-                  <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
-                    {person.name}
-                  </p>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    {person.roleLabel} · {person.locationLabel}
-                  </p>
-                </div>
-              </Link>
+        {people.length === 0 ? (
+          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            No suggested people yet.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-sm">
+            {people.slice(0, 3).map((person) => (
+              <li key={person.id} className="flex items-center justify-between gap-sm">
+                <Link to={person.profileTo} className="flex items-center gap-sm min-w-0">
+                  <UserAvatar
+                    name={person.name}
+                    src={person.avatarUrl}
+                    size="md"
+                    online={person.isOnline}
+                  />
+                  <div className="min-w-0">
+                    <p className="font-body text-body-md-strong text-light-on-surface dark:text-dark-on-surface truncate">
+                      {person.name}
+                    </p>
+                    <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+                      {person.roleLabel} · {person.locationLabel}
+                    </p>
+                  </div>
+                </Link>
 
-              <Button
-                type="button"
-                variant={person.isFollowing ? 'secondary' : 'primary'}
-                size="sm"
-                onClick={() => onToggleFollowPerson(person.id)}
-                className="shrink-0 px-md"
-              >
-                {person.isFollowing ? 'Following' : 'Follow'}
-              </Button>
-            </li>
-          ))}
-        </ul>
+                <Button
+                  type="button"
+                  variant={person.isFollowing ? 'secondary' : 'primary'}
+                  size="sm"
+                  onClick={() => onToggleFollowPerson(person.id)}
+                  className="shrink-0 px-md"
+                >
+                  {person.isFollowing ? 'Following' : 'Follow'}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </>
   );

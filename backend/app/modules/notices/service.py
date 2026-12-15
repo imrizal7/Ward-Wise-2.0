@@ -22,6 +22,8 @@ from fastapi import BackgroundTasks, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import backend.app.models.registry  # noqa: F401
+
 from backend.app.core.exceptions import (
     BadRequestException,
     ForbiddenException,
@@ -49,7 +51,7 @@ from backend.app.modules.notices.models import (
     PublicationRecord,
     ReviewDecision,
 )
-from backend.app.schemas.post import PostCreate
+from backend.app.schemas.post import PostCreate, PostMediaSchema
 from backend.app.modules.notices.schemas import NoticeDraftUpdate
 
 logger = logging.getLogger("wardwise.notices.service")
@@ -249,13 +251,23 @@ class NoticeService:
             raw_text = extraction.raw_text
             model_ver = extraction.extractor_version
 
+        if isinstance(extraction, dict):
+            ai_prov = extraction.get("ai_provider") or "gemini"
+        else:
+            ai_prov = getattr(extraction, "ai_provider", None) or getattr(extraction, "engine_name", None) or "gemini"
+        if any(w for w in extraction_warnings if "fallback" in w.lower() or "local" in w.lower()):
+            if "tesseract" in ai_prov.lower() or any("tesseract" in w.lower() for w in extraction_warnings):
+                ai_prov = "local_tesseract"
+            else:
+                ai_prov = "local_fallback"
+
         record = ExtractionResult(
             document_id=doc.id,
             raw_ocr_text=raw_text,
             extracted_fields=extracted_fields,
             confidence_scores=confidence_scores,
             extraction_warnings=extraction_warnings,
-            ai_provider="gemini",
+            ai_provider=ai_prov,
             model_version=model_ver,
         )
         db.add(record)
@@ -495,34 +507,36 @@ class NoticeService:
         current_status = NoticeStatus(draft.status)
         validate_notice_transition(current_status, NoticeStatus.PUBLISHED)
 
-        # 1. Find original document if available
+        # 1. Find original document if available to attach to canonical post
         doc_id = None
+        media_schema = None
         if draft.extraction_id:
             ext_res = await db.execute(
                 select(ExtractionResult).where(ExtractionResult.id == draft.extraction_id)
             )
             ext = ext_res.scalar_one_or_none()
-            if ext:
+            if ext and ext.document_id:
                 doc_id = ext.document_id
+                doc_res = await db.execute(
+                    select(NoticeDocument).where(NoticeDocument.id == doc_id)
+                )
+                doc = doc_res.scalar_one_or_none()
+                if doc and doc.storage_path:
+                    m_type = "pdf" if (doc.mime_type == "application/pdf" or doc.filename.lower().endswith(".pdf")) else "image"
+                    url = doc.storage_path if (doc.storage_path.startswith("/") or doc.storage_path.startswith("http")) else f"/{doc.storage_path}"
+                    media_schema = PostMediaSchema(
+                        type=m_type,
+                        url=url,
+                        alt=f"Official Notice Attachment: {doc.filename}",
+                        headline=draft.title_nepali or draft.title_english,
+                        summary=draft.summary_english or draft.summary_nepali,
+                    )
 
         # 2. Create canonical post via PostService
-        from backend.app.models.post import PostType, PostVisibility, PostScope
         post_payload = PostCreate(
-            type=PostType.NOTICE,
             content=draft.summary_nepali or draft.title_nepali,
             ward_number=draft.ward_number,
-            location_label=f"Ward {draft.ward_number}" if draft.ward_number else "Municipality",
-            scope=PostScope.WARD if draft.ward_number else PostScope.NATIONAL,
-            visibility=PostVisibility.PUBLIC,
-            media_category_label=f"Government Notice · {draft.issuer}",
-            media_headline=draft.title_nepali or draft.title_english,
-            media_summary=draft.summary_nepali or draft.summary_english,
-            media_attachments=[{
-                "type": "document",
-                "id": doc_id,
-                "url": f"/api/v1/notices/{draft.id}/document",
-                "label": "Original Scanned Notice",
-            }] if doc_id else [],
+            media=media_schema,
         )
         canonical_post = await post_service.create_post(
             db=db,

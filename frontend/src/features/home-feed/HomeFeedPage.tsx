@@ -11,11 +11,12 @@ import { PostComposer } from './components/PostComposer';
 import type { FeedTab } from './types';
 
 export interface HomeFeedPageProps {
-  currentUser?: UserSummary;
+  currentUser: UserSummary;
   initialTab?: FeedTab;
+  isAdmin?: boolean;
 }
 
-export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
+export function HomeFeedPage({ currentUser, initialTab, isAdmin = false }: HomeFeedPageProps) {
   const navigate = useNavigate();
   const {
     posts,
@@ -27,6 +28,7 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
     setSearchQuery,
     reload,
     createPost,
+    deletePost,
     toggleLike,
     toggleSave,
     incrementShare,
@@ -36,6 +38,9 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
   const [expandedComments, setExpandedComments] = useState<Record<string, boolean>>({});
   const [expandedGemini, setExpandedGemini] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [sourceMode, setSourceMode] = useState<'all' | 'notices'>('all');
+  const [postToDelete, setPostToDelete] = useState<PostData | null>(null);
+  const [isDeleting, setIsDeleting] = useState<boolean>(false);
 
   useEffect(() => {
     if (initialTab) {
@@ -46,20 +51,11 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
   const filteredPosts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return posts.filter((post) => {
-      if (activeTab === 'following' && !post.isFollowingAuthor) {
+      if (sourceMode === 'notices' && post.media?.categoryLabel !== 'Official Government Notice') {
         return false;
       }
-      if (activeTab === 'government-notices') {
-        const isNotice =
-          post.sourceType === 'government_notice' ||
-          post.type === 'notice' ||
-          Boolean(post.media?.categoryLabel?.toLowerCase().includes('notice')) ||
-          Boolean(post.media?.categoryLabel?.toLowerCase().includes('government')) ||
-          post.content.toLowerCase().includes('government notice') ||
-          post.author.name.toLowerCase().includes('notice') ||
-          post.author.name.toLowerCase().includes('office') ||
-          post.author.name.toLowerCase().includes('official');
-        if (!isNotice) return false;
+      if (!isAdmin && activeTab === 'following' && !post.isFollowingAuthor) {
+        return false;
       }
       if (!query) return true;
       const haystack = [
@@ -75,7 +71,7 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
         .toLowerCase();
       return haystack.includes(query);
     });
-  }, [posts, activeTab, searchQuery]);
+  }, [posts, activeTab, searchQuery, sourceMode, isAdmin]);
 
   const handleToggleComments = (post: PostData) => {
     setExpandedComments((prev) => ({ ...prev, [post.id]: !prev[post.id] }));
@@ -125,50 +121,23 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
         onTabChange={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        sourceMode={sourceMode}
+        onSourceModeChange={setSourceMode}
+        isAdmin={isAdmin}
       />
 
-      {currentUser ? (
+      {!isAdmin ? (
         <PostComposer
           currentUser={currentUser}
           onCreatePost={(input) => {
             createPost(input, currentUser.name, currentUser.avatarUrl);
-            setStatusMessage('Post added to the feed for this session.');
+            setStatusMessage('Post published to the feed.');
           }}
-          onSubmitHelloSarkar={() => navigate(ROUTES.helloSarkar)}
+          onSubmitHelloSarkar={(draftContent) =>
+            navigate(ROUTES.helloSarkar, { state: { draftContent } })
+          }
         />
-      ) : (
-        <Card
-          variant="default"
-          padding="md"
-          className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-md border border-light-outline/80 dark:border-dark-outline bg-light-surface-container/30 dark:bg-dark-surface-hover/30"
-        >
-          <div className="flex items-center gap-sm">
-            <div className="w-10 h-10 rounded-full bg-light-primary/10 text-light-primary dark:bg-dark-primary/10 dark:text-dark-primary flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                campaign
-              </span>
-            </div>
-            <div>
-              <p className="font-body text-body-md font-semibold text-light-on-surface dark:text-dark-on-surface">
-                Join your community conversation
-              </p>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Sign in to post updates, comment on announcements, and connect with officials.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate(ROUTES.login)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-label text-label-md font-semibold bg-light-primary text-light-on-primary hover:opacity-90 dark:bg-dark-primary-container dark:text-dark-primary transition-opacity shrink-0"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-              login
-            </span>
-            Sign In
-          </button>
-        </Card>
-      )}
+      ) : null}
 
       {statusMessage ? (
         <Card
@@ -199,22 +168,26 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
           title={
             searchQuery
               ? 'No matching posts found'
-              : activeTab === 'government-notices'
-                ? 'No government notices published yet'
+              : activeTab === 'for-you'
+                ? 'No community posts yet'
                 : 'No posts in Following yet'
           }
           description={
             searchQuery
               ? `No feed posts matched "${searchQuery}". Try clearing your search or switching to the national For You feed.`
-              : activeTab === 'government-notices'
-                ? 'Official municipal and ward announcements will appear here once published by local authorities.'
+              : activeTab === 'for-you'
+                ? 'Be the first to share an update!'
                 : 'Follow community members or switch back to the For You national feed to see updates across Nepal.'
           }
-          actionLabel={activeTab === 'government-notices' ? 'View all posts' : 'Show national feed'}
-          onAction={() => {
-            setSearchQuery('');
-            setActiveTab('for-you');
-          }}
+          actionLabel={activeTab === 'following' ? 'Show national feed' : undefined}
+          onAction={
+            activeTab === 'following'
+              ? () => {
+                  setSearchQuery('');
+                  setActiveTab('for-you');
+                }
+              : undefined
+          }
         />
       ) : (
         filteredPosts.map((post) => {
@@ -226,27 +199,12 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
               key={post.id}
               post={post}
               currentUser={currentUser}
-              onLike={(target) => {
-                if (!currentUser) {
-                  navigate(ROUTES.login);
-                  return;
-                }
-                toggleLike(target.id);
-              }}
-              onSave={(target) => {
-                if (!currentUser) {
-                  navigate(ROUTES.login);
-                  return;
-                }
-                toggleSave(target.id);
-              }}
+              onLike={(target) => toggleLike(target.id)}
+              onSave={(target) => toggleSave(target.id)}
               onShare={handleShare}
+              onDelete={() => setPostToDelete(post)}
               onCommentClick={handleToggleComments}
               onCommentSubmit={(target, text) => {
-                if (!currentUser) {
-                  navigate(ROUTES.login);
-                  return;
-                }
                 addComment(target.id, currentUser.name, text, currentUser.avatarUrl);
                 setExpandedComments((prev) => ({ ...prev, [target.id]: true }));
               }}
@@ -277,7 +235,7 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
                           </span>
                           <button
                             type="button"
-                            onClick={() => navigate(ROUTES.geminiInsights)}
+                            onClick={() => navigate(`${ROUTES.geminiInsights}/${post.id}`)}
                             className="font-label text-label-xs text-light-primary dark:text-dark-primary hover:underline"
                           >
                             Open Insights &gt;
@@ -332,6 +290,56 @@ export function HomeFeedPage({ currentUser, initialTab }: HomeFeedPageProps) {
           );
         })
       )}
+
+      {/* Delete Confirmation Modal */}
+      {postToDelete ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+        >
+          <div className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline rounded-xl p-6 max-w-md w-full shadow-xl space-y-4">
+            <div className="flex items-center gap-3 text-red-600">
+              <span className="material-symbols-outlined text-[28px]">delete_forever</span>
+              <h3 className="font-title text-title-md font-bold text-light-on-surface dark:text-dark-on-surface">
+                Delete Post
+              </h3>
+            </div>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
+              Are you sure you want to delete this post? This action will remove the post from all public and ward feeds.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setPostToDelete(null)}
+                className="px-4 py-2 rounded-lg border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface font-label text-label-sm hover:bg-light-surface-hover dark:hover:bg-dark-surface-hover"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={async () => {
+                  setIsDeleting(true);
+                  try {
+                    await deletePost(postToDelete.id);
+                    setStatusMessage('Post deleted successfully.');
+                    setPostToDelete(null);
+                  } catch {
+                    setStatusMessage('Failed to delete post.');
+                  } finally {
+                    setIsDeleting(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-label text-label-sm font-semibold transition-colors disabled:opacity-50"
+              >
+                {isDeleting ? 'Deleting...' : 'Delete Post'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

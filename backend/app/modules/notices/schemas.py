@@ -27,10 +27,12 @@ class NoticeDocumentUploadResponse(BaseModel):
 
 
 class NoticeExtractionStartResponse(BaseModel):
-    """Response when async extraction job is scheduled via JobQueue."""
+    """Response when extraction job completes or is scheduled via JobQueue."""
     job_id: str
     document_id: str
     status: str = "queued"
+    extraction_id: Optional[str] = None
+    draft_id: Optional[str] = None
 
 
 # ==============================================================================
@@ -109,6 +111,8 @@ class DraftPublicationState(BaseModel):
     is_published: bool = False
     published_notice_id: Optional[str] = None
     canonical_post_id: Optional[str] = None
+    document_url: Optional[str] = None
+    document_filename: Optional[str] = None
     published_at: Optional[datetime] = None
 
 
@@ -197,6 +201,8 @@ class GovernmentNoticeResponse(GovernmentNoticeBase):
     created_at: datetime
     updated_at: datetime
     canonical_post_id: Optional[str] = None
+    document_url: Optional[str] = None
+    document_filename: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

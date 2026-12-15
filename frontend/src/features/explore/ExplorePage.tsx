@@ -26,10 +26,10 @@ export interface ExplorePageProps {
 }
 
 const DEFAULT_CURRENT_USER: UserSummary = {
-  id: 'user-sita',
-  name: 'Sita Gurung',
-  subtitle: 'Nepal Community Member',
-  isOnline: true,
+  id: 'guest',
+  name: 'WardWise Citizen',
+  subtitle: 'Nepal Civic Portal',
+  isOnline: false,
 };
 
 function ExploreContent({
@@ -206,7 +206,7 @@ function ExploreContent({
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => navigate(ROUTES.geminiInsights)}
+                                  onClick={() => navigate(`${ROUTES.geminiInsights}/${post.id}`)}
                                   className="font-label text-label-xs text-light-primary dark:text-dark-primary hover:underline"
                                 >
                                   Open Insights &gt;

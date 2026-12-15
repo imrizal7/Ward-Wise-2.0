@@ -5,15 +5,124 @@ import { ThemeProvider } from '@/app/ThemeProvider';
 import { TOP_NAV_ITEMS } from '@/app/navigation';
 import { ROUTES } from '@/app/routes';
 import { AppLayout } from '@/components/layout';
-import { resetCommunitiesMockStore } from '@/features/communities';
+import { resetCommunitiesMockStore, type Community } from '@/features/communities';
 import {
   ConnectedExploreRightSidebar,
   ExplorePage,
   ExploreProvider,
   exploreMockAdapter,
+  resetExploreMockStore,
   type ExploreAdapter,
+  type ExplorePerson,
+  type ExplorePost,
+  type TrendingDiscussion,
 } from '@/features/explore';
 import type { UserSummary } from '@/types/common';
+
+const TEST_COMMUNITIES: Community[] = [
+  {
+    id: 'comm-kathmandu-valley',
+    slug: 'kathmandu-valley-updates',
+    name: 'Kathmandu Valley Updates',
+    description: 'Transit updates and civic notices across Kathmandu.',
+    category: 'local',
+    coverImageUrl: 'data:image/svg+xml;utf8,<svg></svg>',
+    locationLabel: 'Kathmandu, Lalitpur & Bhaktapur',
+    province: 'Bagmati Province',
+    memberCount: 12900,
+    postsPerDay: 54,
+    accessType: 'public',
+    membershipStatus: 'joined',
+  },
+];
+
+const TEST_TRENDING: TrendingDiscussion[] = [
+  {
+    id: 'tr-1',
+    topicLabel: 'Civic & Governance',
+    title: 'Dhulikhel Ward Road Maintenance & Widening Schedule',
+    meta: '42 posts',
+    category: 'civic-roads',
+    province: 'Bagmati Province',
+    targetTo: '/explore',
+  },
+];
+
+const TEST_POSTS: ExplorePost[] = [
+  {
+    id: 'exp-post-1',
+    author: {
+      id: 'user-1',
+      name: 'Test Contributor',
+      profileTo: '/profile',
+    },
+    createdAtLabel: '1h ago',
+    locationLabel: 'Kathmandu',
+    visibility: 'public',
+    content: 'Open-access air quality sensor readings across Kathmandu Valley.',
+    likeCount: 218,
+    commentCount: 4,
+    shareCount: 12,
+    isLiked: false,
+    isSaved: false,
+    category: 'civic-roads',
+    province: 'Bagmati Province',
+    comments: [],
+  },
+  {
+    id: 'exp-post-2',
+    author: {
+      id: 'user-2',
+      name: 'Pokhara Volunteer',
+      profileTo: '/profile',
+    },
+    createdAtLabel: '2h ago',
+    locationLabel: 'Pokhara, Kaski',
+    visibility: 'public',
+    content: 'Phewa northern inlet cleanup volunteers removed 300kg of waste today.',
+    likeCount: 95,
+    commentCount: 2,
+    shareCount: 8,
+    isLiked: false,
+    isSaved: false,
+    category: 'environment',
+    province: 'Gandaki Province',
+    comments: [],
+  },
+  {
+    id: 'exp-post-3',
+    author: {
+      id: 'user-3',
+      name: 'Heritage Society',
+      profileTo: '/profile',
+    },
+    createdAtLabel: '3h ago',
+    locationLabel: 'Patan, Lalitpur',
+    visibility: 'public',
+    content: 'Restoration of traditional stone spouts in Patan progressing well.',
+    likeCount: 140,
+    commentCount: 5,
+    shareCount: 11,
+    isLiked: false,
+    isSaved: false,
+    category: 'heritage-culture',
+    province: 'Bagmati Province',
+    comments: [],
+  },
+];
+
+const TEST_PEOPLE: ExplorePerson[] = [
+  {
+    id: 'user-sunita',
+    name: 'Sunita Lama',
+    roleLabel: 'Civic volunteer',
+    locationLabel: 'Kathmandu',
+    province: 'Bagmati Province',
+    category: 'civic-roads',
+    profileTo: `${ROUTES.profile}/user-sunita`,
+    isFollowing: false,
+  },
+];
 
 const TEST_USER: UserSummary = {
   id: 'user-sita',
@@ -42,7 +151,8 @@ function renderExplore(adapter: ExploreAdapter = exploreMockAdapter) {
 
 describe('Explore Feature (Phase 3)', () => {
   beforeEach(() => {
-    resetCommunitiesMockStore();
+    resetCommunitiesMockStore(TEST_COMMUNITIES);
+    resetExploreMockStore(TEST_TRENDING, TEST_POSTS, TEST_PEOPLE);
   });
 
   it('renders loading state and then trending discussions, communities, people, and posts', async () => {
@@ -51,7 +161,7 @@ describe('Explore Feature (Phase 3)', () => {
     expect(screen.getByLabelText('Loading explore')).toBeInTheDocument();
 
     expect(
-      await screen.findByText('Araniko Highway Dhulikhel–Sanga widening schedule'),
+      await screen.findByText('Dhulikhel Ward Road Maintenance & Widening Schedule'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('Discover communities')).toBeInTheDocument();
     expect(screen.getByLabelText('Discover people')).toBeInTheDocument();

@@ -1,10 +1,17 @@
 import asyncio
 import os
+
+# Guarantee test isolation: ensure tests never touch the production/runtime database
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///./test_wardwise.db"
+os.environ["ENVIRONMENT"] = "test"
+
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from backend.app.core.config import settings
+settings.DATABASE_URL = "sqlite+aiosqlite:///./test_wardwise.db"
+settings.ENVIRONMENT = "test"
 from backend.app.db.base import Base
 from backend.app.db.session import get_db
 from backend.app.main import app
@@ -60,43 +67,70 @@ async def client(db_session: AsyncSession):
 
 
 @pytest_asyncio.fixture
-async def citizen_headers(client: AsyncClient):
-    payload = {
-        "email": "test_citizen@wardwise.np",
-        "username": "test_citizen",
-        "password": "Password123!",
-        "full_name": "Test Citizen",
-        "ward_number": 4,
-        "municipality": "Dhulikhel",
-        "role": "citizen",
-    }
-    # Register or login
-    res = await client.post("/api/v1/auth/register", json=payload)
-    if res.status_code == 201:
-        token = res.json()["access_token"]
-    else:
-        login_res = await client.post(
-            "/api/v1/auth/login",
-            json={"email_or_username": payload["username"], "password": payload["password"]},
-        )
-        token = login_res.json()["access_token"]
+async def citizen_headers(client: AsyncClient, db_session: AsyncSession):
+    from backend.app.models.user import User, UserRole
+    from backend.app.core.security import create_access_token, get_password_hash
+    from sqlalchemy import select
 
+    result = await db_session.execute(select(User).where(User.username == "test_citizen"))
+    citizen = result.scalar_one_or_none()
+    if not citizen:
+        citizen = User(
+            email="test_citizen@wardwise.np",
+            username="test_citizen",
+            hashed_password=get_password_hash("Password123!"),
+            full_name="Test Citizen",
+            role=UserRole.CITIZEN,
+            ward_number=4,
+            municipality="Dhulikhel",
+            is_active=True,
+            is_verified=True,
+        )
+        db_session.add(citizen)
+        await db_session.commit()
+        await db_session.refresh(citizen)
+    else:
+        citizen.is_verified = True
+        await db_session.commit()
+
+    token = create_access_token(
+        subject=citizen.id,
+        additional_claims={"role": citizen.role.value, "username": citizen.username},
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
 @pytest_asyncio.fixture
-async def another_citizen_headers(client: AsyncClient):
-    payload = {
-        "email": "another_citizen@wardwise.np",
-        "username": "another_citizen",
-        "password": "Password123!",
-        "full_name": "Another Citizen",
-        "ward_number": 2,
-        "municipality": "Lalitpur",
-        "role": "citizen",
-    }
-    res = await client.post("/api/v1/auth/register", json=payload)
-    token = res.json()["access_token"]
+async def another_citizen_headers(client: AsyncClient, db_session: AsyncSession):
+    from backend.app.models.user import User, UserRole
+    from backend.app.core.security import create_access_token, get_password_hash
+    from sqlalchemy import select
+
+    result = await db_session.execute(select(User).where(User.username == "another_citizen"))
+    citizen = result.scalar_one_or_none()
+    if not citizen:
+        citizen = User(
+            email="another_citizen@wardwise.np",
+            username="another_citizen",
+            hashed_password=get_password_hash("Password123!"),
+            full_name="Another Citizen",
+            role=UserRole.CITIZEN,
+            ward_number=2,
+            municipality="Lalitpur",
+            is_active=True,
+            is_verified=True,
+        )
+        db_session.add(citizen)
+        await db_session.commit()
+        await db_session.refresh(citizen)
+    else:
+        citizen.is_verified = True
+        await db_session.commit()
+
+    token = create_access_token(
+        subject=citizen.id,
+        additional_claims={"role": citizen.role.value, "username": citizen.username},
+    )
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -115,6 +149,7 @@ async def admin_headers(client: AsyncClient, db_session: AsyncSession):
         ward_number=4,
         municipality="Dhulikhel",
         is_active=True,
+        is_verified=True,
     )
     db_session.add(admin_user)
     await db_session.commit()
@@ -151,6 +186,7 @@ async def make_user(db_session: AsyncSession):
         full_name: str = "Test Citizen",
         role: UserRole = UserRole.CITIZEN,
         is_active: bool = True,
+        is_verified: bool = True,
         ward_number: int | None = 5,
         municipality: str | None = "Kathmandu",
         language_preference: str = "en",
@@ -163,6 +199,7 @@ async def make_user(db_session: AsyncSession):
             full_name=full_name,
             role=role,
             is_active=is_active,
+            is_verified=is_verified,
             ward_number=ward_number,
             municipality=municipality,
             language_preference=language_preference,

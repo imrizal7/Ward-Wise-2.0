@@ -1,4 +1,14 @@
-import type { AuthTokenResponse, AuthUser, LoginCredentials } from '@/types/auth';
+import type {
+  AuthTokenResponse,
+  AuthUser,
+  ForgotPasswordPayload,
+  LoginCredentials,
+  RegisterCredentials,
+  RegistrationResponse,
+  ResendOtpPayload,
+  ResetPasswordWithOtpPayload,
+  VerifyOtpPayload,
+} from '@/types/auth';
 import {
   apiClient,
   clearStoredAccessToken,
@@ -19,6 +29,51 @@ export const authService = {
 
   async getCurrentUser(): Promise<AuthUser> {
     return apiClient.get<AuthUser>('/auth/me');
+  },
+
+  async register(credentials: RegisterCredentials): Promise<RegistrationResponse> {
+    const response = await apiClient.post<RegistrationResponse>(
+      '/auth/register',
+      credentials,
+      { skipAuth: true },
+    );
+    return response;
+  },
+
+  async verifyOtp(payload: VerifyOtpPayload): Promise<AuthTokenResponse> {
+    const response = await apiClient.post<AuthTokenResponse>(
+      '/auth/verify-otp',
+      payload,
+      { skipAuth: true },
+    );
+    if (response.access_token) {
+      setStoredAccessToken(response.access_token);
+    }
+    return response;
+  },
+
+  async resendOtp(payload: ResendOtpPayload): Promise<{ message: string; email: string }> {
+    return apiClient.post<{ message: string; email: string }>(
+      '/auth/resend-otp',
+      payload,
+      { skipAuth: true },
+    );
+  },
+
+  async forgotPassword(payload: ForgotPasswordPayload): Promise<{ message: string }> {
+    return apiClient.post<{ message: string }>(
+      '/auth/forgot-password',
+      payload,
+      { skipAuth: true },
+    );
+  },
+
+  async resetPasswordWithOtp(payload: ResetPasswordWithOtpPayload): Promise<{ message: string }> {
+    return apiClient.post<{ message: string }>(
+      '/auth/reset-password',
+      payload,
+      { skipAuth: true },
+    );
   },
 
   logout(): void {

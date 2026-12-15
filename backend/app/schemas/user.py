@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from backend.app.models.user import UserRole
 
 
+
 class UserBase(BaseModel):
     email: EmailStr
     username: str = Field(..., min_length=3, max_length=50)
@@ -21,14 +22,14 @@ class UserBase(BaseModel):
 class UserRegister(BaseModel):
     email: EmailStr
     username: str = Field(..., min_length=3, max_length=50)
-    password: str = Field(..., min_length=6, max_length=100)
+    password: str = Field(..., min_length=8, max_length=100)
     full_name: str = Field(..., min_length=2, max_length=100)
-    ward_number: Optional[int] = None
-    municipality: Optional[str] = None
-    district: Optional[str] = None
-    province: Optional[str] = None
-    language_preference: Optional[Literal["en", "ne"]] = None
-    role: UserRole = UserRole.CITIZEN
+    ward_number: int = Field(..., ge=1, le=35)
+    municipality: str = Field(..., min_length=1, max_length=100)
+    district: str = Field(..., min_length=1, max_length=100)
+    province: str = Field(..., min_length=1, max_length=100)
+    language_preference: Optional[Literal["en", "ne"]] = "en"
+
 
 
 class UserLogin(BaseModel):
@@ -75,6 +76,12 @@ class UserResponse(UserBase):
     updated_at: datetime
 
 
+class RegistrationResponse(BaseModel):
+    message: str
+    email: str
+    user: UserResponse
+
+
 class Token(BaseModel):
     access_token: str
     refresh_token: Optional[str] = None
@@ -97,6 +104,33 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirm(BaseModel):
     token: str = Field(..., min_length=10)
     new_password: str = Field(..., min_length=8, max_length=100)
+
+
+class VerifyOtpRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., pattern=r"^[0-9]{8}$", description="8-digit numeric ASCII OTP")
+    purpose: Optional[str] = "registration"
+
+
+class ResendOtpRequest(BaseModel):
+    email: EmailStr
+    purpose: Optional[str] = "registration"
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordWithOtpRequest(BaseModel):
+    email: EmailStr
+    otp: str = Field(..., pattern=r"^[0-9]{8}$", description="8-digit numeric ASCII OTP")
+    new_password: str = Field(..., min_length=8, max_length=100)
+
+
+class OtpResponse(BaseModel):
+    message: str
+    email: str
+    expires_in_seconds: int = 600
 
 
 class TokenPair(BaseModel):

@@ -9,6 +9,7 @@ import {
   NotificationsPage,
   NotificationsProvider,
   notificationsMockAdapter,
+  type NotificationItem,
   type NotificationsAdapter,
 } from '@/features/notifications';
 import type { UserSummary } from '@/types/common';
@@ -19,6 +20,49 @@ const TEST_USER: UserSummary = {
   subtitle: 'Nepal Community Member',
   isOnline: true,
 };
+
+const TEST_NOTIFICATIONS: NotificationItem[] = [
+  {
+    id: 'test-notif-1',
+    group: 'new',
+    category: 'reaction',
+    actorName: 'Test Citizen',
+    actorLabel: 'Test Citizen',
+    messageMiddle: ' liked your update ',
+    contextLabel: 'Dhulikhel heritage walk',
+    createdAtLabel: '10m ago',
+    isRead: false,
+    targetTo: '/events',
+  },
+  {
+    id: 'test-notif-2',
+    group: 'earlier',
+    category: 'comment',
+    actorName: 'Ward Member',
+    actorLabel: 'Ward Member',
+    messageMiddle: ' commented on your report ',
+    contextLabel: 'Streetlight maintenance',
+    createdAtLabel: '1h ago',
+    isRead: false,
+    targetTo: '/communities',
+  },
+];
+
+function createTestNotificationsAdapter(items: NotificationItem[] = TEST_NOTIFICATIONS): NotificationsAdapter {
+  return {
+    isMock: true,
+    async fetchNotifications() {
+      return {
+        items: items.map((item) => ({ ...item })),
+        preferences: {
+          pinnedAnnouncements: true,
+          repliesAndReactions: true,
+          civicAndEventReminders: true,
+        },
+      };
+    },
+  };
+}
 
 function renderNotificationsRoute(adapter: NotificationsAdapter = notificationsMockAdapter) {
   return render(
@@ -43,32 +87,41 @@ function renderNotificationsRoute(adapter: NotificationsAdapter = notificationsM
 }
 
 describe('Notifications Feature (Phase 4)', () => {
-  it('renders New and Earlier groups, unread states, and Activity Summary', async () => {
-    renderNotificationsRoute();
+  it('renders clean empty state with zeroed unread filter when no notifications exist', async () => {
+    renderNotificationsRoute(notificationsMockAdapter);
 
     expect(screen.getByLabelText('Loading notifications')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
+    expect(screen.getByText('No notifications yet')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Unread (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mark all as read' })).toBeDisabled();
+  });
+
+  it('renders New and Earlier groups, unread states, and Activity Summary with test notifications', async () => {
+    renderNotificationsRoute(createTestNotificationsAdapter());
+
+    expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'New' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Earlier' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Unread (5)' })).toBeInTheDocument();
-    expect(screen.getAllByLabelText('Unread')).toHaveLength(5);
+    expect(screen.getByRole('tab', { name: 'Unread (2)' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Unread')).toHaveLength(2);
   });
 
   it('marks an individual notification as read and updates unread count', async () => {
-    renderNotificationsRoute();
+    renderNotificationsRoute(createTestNotificationsAdapter());
     await screen.findByRole('heading', { name: 'Notifications' });
 
     const markSingleBtn = screen.getByRole('button', {
-      name: /mark notification from ramesh adhikari as read/i,
+      name: /mark notification from test citizen as read/i,
     });
     fireEvent.click(markSingleBtn);
 
-    expect(screen.getByRole('tab', { name: 'Unread (4)' })).toBeInTheDocument();
-    expect(screen.getAllByLabelText('Unread')).toHaveLength(4);
+    expect(screen.getByRole('tab', { name: 'Unread (1)' })).toBeInTheDocument();
+    expect(screen.getAllByLabelText('Unread')).toHaveLength(1);
   });
 
   it('marks all notifications as read, shows empty state on Unread filter, and resets filter', async () => {
-    renderNotificationsRoute();
+    renderNotificationsRoute(createTestNotificationsAdapter());
     await screen.findByRole('heading', { name: 'Notifications' });
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark all as read' }));
@@ -84,7 +137,7 @@ describe('Notifications Feature (Phase 4)', () => {
 
   it('navigates to target page when clicking a notification and toggles preferences & dark theme', async () => {
     document.documentElement.classList.remove('dark');
-    renderNotificationsRoute();
+    renderNotificationsRoute(createTestNotificationsAdapter());
     await screen.findByRole('heading', { name: 'Notifications' });
 
     // Toggle an alert preference checkbox
@@ -106,7 +159,7 @@ describe('Notifications Feature (Phase 4)', () => {
     const fetchNotifications = vi
       .fn()
       .mockRejectedValueOnce(new Error('Notification stream offline'))
-      .mockImplementationOnce(() => notificationsMockAdapter.fetchNotifications());
+      .mockImplementationOnce(() => createTestNotificationsAdapter().fetchNotifications());
 
     renderNotificationsRoute({ isMock: true, fetchNotifications });
 

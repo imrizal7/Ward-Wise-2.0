@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from 'react';
-import { BrowserRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { BrowserRouter, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Card } from '@/components/common';
 import { AppLayout } from '@/components/layout';
 import {
@@ -47,6 +47,7 @@ import { GovernmentNoticesPage, NoticeDetailPage } from '@/features/government-n
 import {
   AdminAuditActivityPage,
   AdminDashboardPage,
+  AdminGrievanceQueuePage,
   AdminNoticeQueuePage,
   AdminNoticeReviewPage,
   AdminNoticeUploadPage,
@@ -54,10 +55,18 @@ import {
 } from '@/features/admin';
 import { AuthProvider, LoginPage, ProtectedRoute, useAuth } from '@/features/auth';
 import { ADMIN_ROLES, isAdminRole } from '@/types/auth';
+import { getStoredAccessToken } from '@/services/apiClient';
 import { SIDEBAR_NAV_ITEMS, TOP_NAV_ITEMS } from './navigation';
 import { RoutePlaceholder } from './RoutePlaceholder';
 import { ROUTES } from './routes';
 import { ThemeProvider } from './ThemeProvider';
+
+const MOCK_CURRENT_USER: UserSummary = {
+  id: 'guest',
+  name: 'WardWise Citizen',
+  subtitle: 'Nepal Civic Portal',
+  isOnline: false,
+};
 
 const MOCK_COMMUNITIES: CommunityShortcut[] = [
   {
@@ -80,23 +89,23 @@ const MOCK_COMMUNITIES: CommunityShortcut[] = [
 const MOCK_LOCAL_PULSE: LocalPulseItem[] = [
   {
     id: 'pulse-1',
-    icon: 'traffic',
-    title: 'Araniko Hwy single-lane clearing by 4 PM',
-    meta: 'Dhulikhel · 12m ago',
-    to: ROUTES.explore,
+    icon: 'campaign',
+    title: 'Ward Office open for citizen services (10 AM - 5 PM)',
+    meta: 'Municipal Service · Today',
+    to: ROUTES.governmentNotices,
   },
   {
     id: 'pulse-2',
     icon: 'water_drop',
-    title: 'Ward 4 water supply scheduled 6–9 AM',
-    meta: 'Kavre Ward 4 · 45m ago',
+    title: 'Ward 4 water distribution scheduled 6–9 AM',
+    meta: 'Kavre Ward 4 · Today',
     to: ROUTES.explore,
   },
   {
     id: 'pulse-3',
     icon: 'forum',
-    title: 'KU winter shuttle timetable poll open',
-    meta: 'KU Students · 1h ago',
+    title: 'Community feedback open on civic road maintenance',
+    meta: 'Dhulikhel · Active',
     to: ROUTES.communities,
   },
 ];
@@ -138,87 +147,66 @@ function ConnectedHelloSarkarPage() {
   return <HelloSarkarPage postId={postId} onNavigateBack={() => navigate(-1)} />;
 }
 
-export function AppRoutes() {
+function ProtectedDashboardLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { searchQuery, setSearchQuery } = useHomeFeed();
   const { unreadCount } = useNotifications();
 
-  const currentUser: UserSummary | undefined = useMemo(() => {
-    if (!user) return undefined;
-    const isCitizen = user.role === 'citizen';
-    let subtitle = '';
-    if (isCitizen) {
-      if (user.municipality && user.ward_number) {
-        subtitle = `${user.municipality} Ward ${user.ward_number}`;
-      } else if (user.municipality) {
-        subtitle = user.municipality;
-      } else {
-        subtitle = 'Citizen Member';
-      }
-    } else if (user.role === 'ward_official') {
-      subtitle = user.ward_number ? `Ward ${user.ward_number} Official` : 'Ward Official';
-    } else if (user.role === 'municipality_admin') {
-      subtitle = user.municipality ? `${user.municipality} Admin` : 'Municipality Admin';
-    } else if (user.role === 'super_admin') {
-      subtitle = 'Super Administrator';
-    }
-
-    const locationStr = user.municipality
-      ? `${user.municipality}${user.ward_number ? ` - Ward ${user.ward_number}` : ''}`
-      : undefined;
-
-    return {
-      id: user.id,
-      name: user.full_name || user.username,
-      avatarUrl: user.avatar_url ?? undefined,
-      subtitle,
-      location: locationStr,
-      isOnline: true,
-    };
-  }, [user]);
-
-  const isAdmin = useMemo(() => isAdminRole(user?.role), [user?.role]);
-
-  const roleLabel = useMemo(() => {
-    if (!user) return undefined;
-    if (user.role === 'citizen') return 'Citizen';
-    if (user.role === 'ward_official') return 'Ward Official';
-    if (user.role === 'municipality_admin') return 'Municipality Admin';
-    if (user.role === 'super_admin') return 'Super Admin';
-    return undefined;
-  }, [user]);
-
-  const handleLogout = useCallback(() => {
-    logout();
-    navigate(ROUTES.home);
-  }, [logout, navigate]);
-
-  const topNavItems = useMemo(
+  const currentUser: UserSummary = useMemo(
     () =>
-      TOP_NAV_ITEMS.map((item) =>
-        item.id === 'notifications' ? { ...item, badgeCount: unreadCount } : item,
-      ),
-    [unreadCount],
+      user
+        ? {
+            id: user.id,
+            name: user.full_name,
+            subtitle: user.municipality
+              ? `${user.municipality}${user.ward_number ? ` · Ward ${user.ward_number}` : ''}`
+              : user.role,
+            avatarUrl: user.avatar_url ?? undefined,
+            isOnline: true,
+          }
+        : MOCK_CURRENT_USER,
+    [user],
   );
 
-  const sidebarNavItems = useMemo(() => {
-    const baseItems = SIDEBAR_NAV_ITEMS.map((item) =>
-      item.id === 'notifications' ? { ...item, badgeCount: unreadCount } : item,
-    );
+  const isAdmin = isAdminRole(user?.role);
+  const isLiveSession = Boolean(getStoredAccessToken());
+
+  const topNavItems = useMemo(() => {
     if (isAdmin) {
       return [
-        ...baseItems,
-        {
-          id: 'admin',
-          label: 'Admin Portal',
-          to: ROUTES.admin,
-          icon: 'admin_panel_settings',
-        },
+        { id: 'admin-portal', label: 'Admin Portal', to: ROUTES.admin, icon: 'admin_panel_settings', end: true },
+        { id: 'admin-grievances', label: 'Grievance Queue', to: '/admin/grievances', icon: 'report_problem' },
+        { id: 'admin-notices', label: 'Notice Queue', to: '/admin/notices', icon: 'fact_check' },
+        { id: 'admin-upload', label: 'Upload Notice', to: '/admin/upload', icon: 'upload_file' },
+        { id: 'public-notices', label: 'Public Notices', to: ROUTES.governmentNotices, icon: 'campaign' },
+        { id: 'notifications', label: 'Notifications', to: ROUTES.notifications, icon: 'notifications', badgeCount: unreadCount },
+        { id: 'profile', label: 'Profile', to: ROUTES.profile, icon: 'person' },
       ];
     }
-    return baseItems;
+    return TOP_NAV_ITEMS.map((item) =>
+      item.id === 'notifications' ? { ...item, badgeCount: unreadCount } : item,
+    );
+  }, [unreadCount, isAdmin]);
+
+  const sidebarNavItems = useMemo(() => {
+    if (isAdmin) {
+      return [
+        { id: 'admin-portal', label: 'Admin Portal', to: ROUTES.admin, icon: 'dashboard', end: true },
+        { id: 'admin-grievances', label: 'Grievance Queue', to: '/admin/grievances', icon: 'report_problem' },
+        { id: 'admin-notices', label: 'Notice Queue', to: '/admin/notices', icon: 'fact_check' },
+        { id: 'admin-upload', label: 'Upload Notice', to: '/admin/upload', icon: 'upload_file' },
+        { id: 'admin-history', label: 'Publication History', to: '/admin/history', icon: 'history' },
+        { id: 'admin-audit', label: 'Audit Activity', to: '/admin/audit', icon: 'policy' },
+        { id: 'citizen-feed', label: 'Citizen Monitoring', to: ROUTES.home, icon: 'monitoring', end: true },
+        { id: 'public-notices', label: 'Public Notices', to: ROUTES.governmentNotices, icon: 'campaign' },
+        { id: 'notifications', label: 'Notifications', to: ROUTES.notifications, icon: 'notifications', badgeCount: unreadCount },
+      ];
+    }
+    return SIDEBAR_NAV_ITEMS.map((item) =>
+      item.id === 'notifications' ? { ...item, badgeCount: unreadCount } : item,
+    );
   }, [unreadCount, isAdmin]);
 
   const isFeedRoute =
@@ -230,12 +218,14 @@ export function AppRoutes() {
     location.pathname === ROUTES.profile || location.pathname.startsWith(`${ROUTES.profile}/`);
   const isSavedRoute = location.pathname === ROUTES.savedPosts;
   const isNotificationsRoute = location.pathname === ROUTES.notifications;
+  const isAdminRoute = location.pathname.startsWith(ROUTES.admin);
   const isPerson3FullWidthRoute =
+    isAdminRoute ||
     location.pathname.startsWith(ROUTES.geminiInsights) ||
     location.pathname.startsWith(ROUTES.helloSarkar) ||
     location.pathname.startsWith(ROUTES.governmentNotices);
 
-  const activeRightSidebar = isFeedRoute ? (
+  const activeRightSidebar = isFeedRoute && !isAdmin ? (
     <ConnectedHomeFeedRightSidebar />
   ) : isExploreRoute ? (
     <ConnectedExploreRightSidebar />
@@ -249,7 +239,7 @@ export function AppRoutes() {
     <ConnectedSavedPostsRightSidebar />
   ) : isNotificationsRoute ? (
     <ConnectedNotificationsRightSidebar />
-  ) : isPerson3FullWidthRoute ? (
+  ) : isPerson3FullWidthRoute || isAdmin ? (
     undefined
   ) : (
     <PlaceholderRightSidebar />
@@ -260,22 +250,22 @@ export function AppRoutes() {
       topNavItems={topNavItems}
       sidebarNavItems={sidebarNavItems}
       currentUser={currentUser}
-      isAdmin={isAdmin}
-      roleLabel={roleLabel}
-      onLogout={handleLogout}
-      loginTo={ROUTES.login}
-      adminTo={ROUTES.admin}
-      communities={MOCK_COMMUNITIES}
-      highlightLink={{
-        label: 'Gemini Insights',
-        to: ROUTES.geminiInsights,
-        icon: (
-          <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2C12.4 7.3 16.7 11.6 22 12C16.7 12.4 12.4 16.7 12 22C11.6 16.7 7.3 12.4 2 12C7.3 11.6 11.6 7.3 12 2Z" />
-          </svg>
-        ),
-      }}
-      localPulse={MOCK_LOCAL_PULSE}
+      homeTo={isAdmin ? ROUTES.admin : ROUTES.home}
+      communities={isAdmin || isLiveSession ? undefined : MOCK_COMMUNITIES}
+      highlightLink={
+        isAdmin
+          ? undefined
+          : {
+              label: 'Gemini Insights',
+              to: ROUTES.geminiInsights,
+              icon: (
+                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2C12.4 7.3 16.7 11.6 22 12C16.7 12.4 12.4 16.7 12 22C11.6 16.7 7.3 12.4 2 12C7.3 11.6 11.6 7.3 12 2Z" />
+                </svg>
+              ),
+            }
+      }
+      localPulse={isAdmin || isLiveSession ? undefined : MOCK_LOCAL_PULSE}
       searchValue={isFeedRoute ? searchQuery : undefined}
       onSearchChange={isFeedRoute ? setSearchQuery : undefined}
       onSearchSubmit={(value) => {
@@ -283,14 +273,73 @@ export function AppRoutes() {
         if (!isFeedRoute) navigate(ROUTES.home);
       }}
       onCreateClick={() => {
-        if (!isFeedRoute) navigate(ROUTES.home);
+        if (isAdmin) {
+          navigate('/admin/upload');
+          return;
+        }
+        if (!isFeedRoute) {
+          navigate(ROUTES.home);
+        }
+        window.setTimeout(() => {
+          document.getElementById('post-composer-textarea')?.focus();
+        }, 60);
       }}
+      topNavRightActions={
+        <button
+          type="button"
+          onClick={logout}
+          className="px-2.5 py-1.5 rounded-full text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-hover dark:hover:bg-dark-surface-hover transition-colors"
+          title="Sign out"
+        >
+          Sign out
+        </button>
+      }
       rightSidebar={activeRightSidebar}
     >
-      <Routes>
+      <Outlet />
+    </AppLayout>
+  );
+}
+
+export function AppRoutes() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+
+  const currentUser: UserSummary = useMemo(
+    () =>
+      user
+        ? {
+            id: user.id,
+            name: user.full_name,
+            subtitle: user.municipality
+              ? `${user.municipality}${user.ward_number ? ` · Ward ${user.ward_number}` : ''}`
+              : user.role,
+            avatarUrl: user.avatar_url ?? undefined,
+            isOnline: true,
+          }
+        : MOCK_CURRENT_USER,
+    [user],
+  );
+
+  return (
+    <Routes>
+      <Route path={ROUTES.login} element={<LoginPage />} />
+      <Route
+        element={
+          <ProtectedRoute>
+            <ProtectedDashboardLayout />
+          </ProtectedRoute>
+        }
+      >
         <Route
           path={ROUTES.home}
-          element={<HomeFeedPage currentUser={currentUser} initialTab="for-you" />}
+          element={
+            <HomeFeedPage
+              currentUser={currentUser}
+              initialTab="for-you"
+              isAdmin={isAdminRole(user?.role)}
+            />
+          }
         />
         <Route
           path={ROUTES.following}
@@ -344,14 +393,18 @@ export function AppRoutes() {
           element={<ConnectedNoticeDetailPage />}
         />
         <Route
-          path={ROUTES.login}
-          element={<LoginPage />}
-        />
-        <Route
           path={ROUTES.admin}
           element={
             <ProtectedRoute allowedRoles={ADMIN_ROLES}>
               <AdminDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/grievances"
+          element={
+            <ProtectedRoute allowedRoles={ADMIN_ROLES}>
+              <AdminGrievanceQueuePage />
             </ProtectedRoute>
           }
         />
@@ -404,8 +457,8 @@ export function AppRoutes() {
             />
           }
         />
-      </Routes>
-    </AppLayout>
+      </Route>
+    </Routes>
   );
 }
 

@@ -29,9 +29,6 @@ export function NotificationsHeader({
           <h1 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
             Notifications
           </h1>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            Session notification preview (changes are not persisted across reloads).
-          </p>
         </div>
 
         <button

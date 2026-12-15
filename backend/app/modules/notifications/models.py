@@ -13,6 +13,7 @@ from sqlalchemy import (
     String,
     Text,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.app.models.base import BaseModel
@@ -55,6 +56,44 @@ class Notification(BaseModel):
 
     # Optional grouping key for de-duplication/bundling (e.g. post:uuid:reactions)
     group_key: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, index=True)
+
+    @hybrid_property
+    def recipient_user_id(self) -> str:
+        return self.recipient_id
+
+    @recipient_user_id.expression
+    def recipient_user_id(cls):
+        return cls.recipient_id
+
+    @hybrid_property
+    def actor_user_id(self) -> Optional[str]:
+        return self.actor_id
+
+    @actor_user_id.expression
+    def actor_user_id(cls):
+        return cls.actor_id
+
+    @hybrid_property
+    def entity_id(self) -> str:
+        return self.target_id
+
+    @entity_id.expression
+    def entity_id(cls):
+        return cls.target_id
+
+    @hybrid_property
+    def is_read(self) -> bool:
+        return self.read_at is not None
+
+    @is_read.expression
+    def is_read(cls):
+        return cls.read_at.is_not(None)
+
+    @hybrid_property
+    def message(self) -> str:
+        if isinstance(self.payload, dict):
+            return self.payload.get("message") or self.payload.get("title") or ""
+        return ""
 
 
 class NotificationPreference(BaseModel):

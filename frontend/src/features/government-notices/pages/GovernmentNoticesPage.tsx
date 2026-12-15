@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from 'react';
-import { GovernmentNotice, NoticeCategory, NoticeFilterState } from '../types';
-import { MOCK_GOVERNMENT_NOTICES } from '../mockData';
+import React, { useEffect, useMemo, useState } from 'react';
+import { apiClient } from '@/services/apiClient';
+import { GovernmentNotice, NoticeCategory, NoticeFilterState, NoticePriority } from '../types';
 import { NoticeCard } from '../components/NoticeCard';
 import { NoticeSearch } from '../components/NoticeSearch';
 import { NoticeCategoryTabs } from '../components/NoticeCategoryTabs';
@@ -22,19 +22,91 @@ const DEFAULT_FILTERS: NoticeFilterState = {
   sortBy: 'latest',
 };
 
+interface BackendPublishedNotice {
+  id: string;
+  title_nepali: string;
+  title_english?: string | null;
+  category: string;
+  ward_number?: number | null;
+  issuer: string;
+  published_date_ad?: string | null;
+  published_at: string;
+  summary_nepali?: string | null;
+  summary_english?: string | null;
+  priority: string;
+  original_document_id?: string | null;
+}
+
+function mapCategory(cat: string): NoticeCategory {
+  const valid: NoticeCategory[] = [
+    'announcement',
+    'public-safety',
+    'education',
+    'health',
+    'infrastructure',
+    'local-administration',
+  ];
+  return (valid.includes(cat as NoticeCategory) ? cat : 'announcement') as NoticeCategory;
+}
+
+function mapPriority(p: string): NoticePriority {
+  if (p === 'urgent') return 'urgent';
+  if (p === 'high' || p === 'important') return 'important';
+  return 'normal';
+}
+
 export const GovernmentNoticesPage: React.FC<GovernmentNoticesPageProps> = ({
-  initialNotices = MOCK_GOVERNMENT_NOTICES,
+  initialNotices,
   onSelectNotice,
   onNavigateBack,
 }) => {
+  const isLive = initialNotices === undefined;
+  const [notices, setNotices] = useState<GovernmentNotice[]>(
+    initialNotices ?? [],
+  );
   const [filters, setFilters] = useState<NoticeFilterState>(DEFAULT_FILTERS);
+
+  useEffect(() => {
+    if (!isLive) return;
+    let cancelled = false;
+    void apiClient
+      .get<BackendPublishedNotice[]>('/notices')
+      .then((rows) => {
+        if (cancelled) return;
+        setNotices(
+          rows.map((row) => ({
+            id: row.id,
+            referenceNumber: row.id.slice(0, 8).toUpperCase(),
+            title: row.title_english || row.title_nepali,
+            description:
+              row.summary_english || row.summary_nepali || 'Official municipal government notice.',
+            issuingAuthority: row.issuer,
+            category: mapCategory(row.category),
+            priority: mapPriority(row.priority),
+            publishedDate: (row.published_date_ad || row.published_at).slice(0, 10),
+            wardNumber: row.ward_number ?? undefined,
+            location: row.ward_number ? `Ward ${row.ward_number}` : undefined,
+            attachmentsCount: row.original_document_id ? 1 : 0,
+            isDemo: false,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setNotices([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLive]);
+
+  const activeNotices = initialNotices ?? notices;
 
   // Extract unique authorities and wards for filter dropdowns
   const { authorities, wards } = useMemo(() => {
     const authSet = new Set<string>();
     const wardSet = new Set<number>();
 
-    initialNotices.forEach((n) => {
+    activeNotices.forEach((n) => {
       if (n.issuingAuthority) authSet.add(n.issuingAuthority);
       if (typeof n.wardNumber === 'number') wardSet.add(n.wardNumber);
     });
@@ -43,24 +115,24 @@ export const GovernmentNoticesPage: React.FC<GovernmentNoticesPageProps> = ({
       authorities: Array.from(authSet).sort(),
       wards: Array.from(wardSet).sort((a, b) => a - b),
     };
-  }, [initialNotices]);
+  }, [activeNotices]);
 
   // Compute category counts
   const categoryCounts = useMemo(() => {
     const counts: Partial<Record<NoticeCategory, number>> = {
-      all: initialNotices.length,
+      all: activeNotices.length,
     };
 
-    initialNotices.forEach((notice) => {
+    activeNotices.forEach((notice) => {
       counts[notice.category] = (counts[notice.category] || 0) + 1;
     });
 
     return counts;
-  }, [initialNotices]);
+  }, [activeNotices]);
 
   // Filter & Search Logic
   const filteredNotices = useMemo(() => {
-    return initialNotices
+    return activeNotices
       .filter((notice) => {
         // Category filter
         if (filters.category !== 'all' && notice.category !== filters.category) {
@@ -114,7 +186,7 @@ export const GovernmentNoticesPage: React.FC<GovernmentNoticesPageProps> = ({
         // Default: 'latest'
         return new Date(b.publishedDate).getTime() - new Date(a.publishedDate).getTime();
       });
-  }, [initialNotices, filters]);
+  }, [activeNotices, filters]);
 
   // Calculate active filter count (excluding default values)
   const activeFilterCount = useMemo(() => {
@@ -173,7 +245,7 @@ export const GovernmentNoticesPage: React.FC<GovernmentNoticesPageProps> = ({
                     Civic Bulletin
                   </span>
                   <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-light-surface-container border border-light-outline text-light-on-surface-variant">
-                    {initialNotices.length} Published
+                    {activeNotices.length} Published
                   </span>
                 </div>
                 <h1 className="text-display-sm sm:text-2xl font-display font-bold text-light-on-surface mt-1">
@@ -247,7 +319,7 @@ export const GovernmentNoticesPage: React.FC<GovernmentNoticesPageProps> = ({
         <div className="flex items-center justify-between text-label-xs text-light-on-surface-variant pt-1 px-1">
           <span>
             Showing <strong className="text-light-on-surface">{filteredNotices.length}</strong> of{' '}
-            {initialNotices.length} notice(s)
+            {activeNotices.length} notice(s)
           </span>
 
           {activeFilterCount > 0 && (

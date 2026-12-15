@@ -28,6 +28,8 @@ export interface GovernmentNotice {
   wardNumber?: number;
   location?: string;
   attachmentsCount?: number;
+  documentUrl?: string;
+  documentFilename?: string;
   isDemo: boolean;
   contactEmail?: string;
   contactPhone?: string;
@@ -42,3 +44,14 @@ export interface NoticeFilterState {
   ward: string; // 'all' or specific ward number
   sortBy: 'latest' | 'oldest' | 'priority';
 }
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  all: 'All Notices',
+  announcement: 'Government Announcement',
+  'public-safety': 'Public Safety',
+  education: 'Education',
+  health: 'Health',
+  infrastructure: 'Infrastructure',
+  'local-administration': 'Local Administration',
+};
+

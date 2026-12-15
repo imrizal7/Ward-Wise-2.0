@@ -21,6 +21,7 @@ export interface HomeFeedContextValue {
   setSearchQuery: (query: string) => void;
   reload: () => Promise<void>;
   createPost: (input: CreatePostInput, authorName: string, authorAvatarUrl?: string) => void;
+  deletePost: (postId: string) => Promise<void>;
   toggleLike: (postId: string) => void;
   toggleSave: (postId: string) => void;
   incrementShare: (postId: string) => void;

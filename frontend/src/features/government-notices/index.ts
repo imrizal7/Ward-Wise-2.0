@@ -3,7 +3,6 @@
  */
 
 export * from './types';
-export * from './mockData';
 export * from './pages/GovernmentNoticesPage';
 export * from './pages/NoticeDetailPage';
 export * from './components/NoticeCard';

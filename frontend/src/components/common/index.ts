@@ -9,3 +9,4 @@ export {
 export { Input, type InputProps, type InputShape, type InputSize } from './Input';
 export { PostCard, type PostCardProps } from './PostCard';
 export { UserAvatar, type AvatarSize, type UserAvatarProps } from './UserAvatar';
+export { ImageLightbox, type ImageLightboxProps } from './ImageLightbox';
