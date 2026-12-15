@@ -1,0 +1,126 @@
+================================================================================
+                    WARDWISE 2.0 - BUILDATHON DEMO CHEATSHEET
+================================================================================
+
+--------------------------------------------------------------------------------
+1. HOW TO RUN THE PROJECT (TERMINAL COMMANDS)
+--------------------------------------------------------------------------------
+
+Make sure you are in the project root directory:
+c:\Users\rijal\Desktop\Ward-Wise-2.0
+
+TERMINAL 1: BACKEND SERVER (FastAPI + SQLite + Uvicorn)
+------------------------------------------------------
+# Open PowerShell / Terminal in project root:
+cd C:\Users\rijal\Desktop\Ward-Wise-2.0
+
+# Activate Python Virtual Environment (if applicable):
+.\venv\Scripts\Activate.ps1
+
+# Run Uvicorn backend server:
+uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+
+--> Backend will be live at: http://127.0.0.1:8000
+--> Swagger / API Docs at:   http://127.0.0.1:8000/docs
+
+
+TERMINAL 2: FRONTEND CLIENT (React + Vite + Tailwind)
+----------------------------------------------------
+# Open a second PowerShell / Terminal:
+cd C:\Users\rijal\Desktop\Ward-Wise-2.0\frontend
+
+# Start Vite Development Server:
+npm run dev
+
+--> Frontend will be live at: http://localhost:5173
+
+
+--------------------------------------------------------------------------------
+2. ALL VERIFIED USER CREDENTIALS & ROLES
+--------------------------------------------------------------------------------
+
+[A] SUPER ADMIN (Central / System Administrator)
+    Role:          SUPER_ADMIN
+    Email:         admin@wardwise.gov.np
+    Username:      superadmin
+    Password:      Admin123!
+    Municipality:  Dhulikhel
+    Ward:          4
+    Capabilities:  Full system overview, notice uploads, policy & user management.
+
+[B] WARD OFFICIAL (Ward Level Approver & Grievance Officer)
+    Role:          WARD_OFFICIAL
+    Email:         ward4@dhulikhel.gov.np
+    Username:      ward4_official
+    Password:      Ward123!
+    Municipality:  Dhulikhel
+    Ward:          4
+    Capabilities:  Approve/Reject notice drafts uploaded by other staff (Separation of Duties),
+                   publish approved notices to citizen feeds, investigate & resolve grievances.
+
+[C] CITIZEN 1 (Sudarshan Rijal)
+    Role:          CITIZEN
+    Email:         rijalsudarshan7@gmail.com
+    Username:      sudarshan
+    Password:      Citizen123!
+    Municipality:  Dhulikhel
+    Ward:          4
+    Capabilities:  File grievances with photo attachments, view live notice feed,
+                   filter by ward/municipality, participate in civic issues.
+
+[D] CITIZEN 2 (Ramesh Mishra)
+    Role:          CITIZEN
+    Email:         engunknown7@gmail.com
+    Username:      rameshg
+    Password:      Citizen123!
+    Municipality:  Dhulikhel
+    Ward:          4
+    Capabilities:  Independent citizen account for testing multi-user interactions.
+
+
+--------------------------------------------------------------------------------
+3. BUILDATHON 3-MINUTE PRESENTATION WORKFLOW (WINNING SCRIPT)
+--------------------------------------------------------------------------------
+
+ACT 1: CITIZEN GRIEVANCE REPORTING (1 minute)
+--------------------------------------------
+1. Sign in as Citizen:
+   - Email:    rijalsudarshan7@gmail.com
+   - Password: Citizen123!
+2. Navigate to "Submit Grievance":
+   - Title: Pothole & Water Leakage on Dhulikhel Ward 4 Main Road
+   - Category: Roads & Infrastructure
+   - Description: Deep potholes obstructing traffic near health post.
+   - Attach a photo.
+3. Submit.
+   - Highlight: Instant municipal ward routing, tracking ID generation, and notification queue.
+
+ACT 2: GOV OCR & AI NOTICE DIGITIZATION (1 minute)
+--------------------------------------------------
+1. Sign in as SuperAdmin:
+   - Email:    admin@wardwise.gov.np
+   - Password: Admin123!
+2. Go to "Notices" -> "Upload Notice Scan":
+   - Select an official scanned document or image (e.g. Belka Municipality tender notice).
+   - Click "Upload and Extract with Gemini".
+   - Highlight to judges:
+     * Extracts Nepali and English titles automatically.
+     * Extracts Chalani / reference numbers, dates (BS/AD), priority, issuer.
+     * Computes immutable SHA-256 cryptographic document fingerprint.
+3. Click "Submit for Review".
+
+ACT 3: SEPARATION OF DUTIES & FEED PUBLICATION (1 minute)
+--------------------------------------------------------
+1. Point out to judges:
+   - SuperAdmin cannot approve their own drafted notice (Separation of Duties prevents corruption!).
+2. Sign out and sign in as Ward Official:
+   - Email:    ward4@dhulikhel.gov.np
+   - Password: Ward123!
+3. Go to "Notice Management" -> "Review Queue":
+   - Open the submitted notice.
+   - Note how the "Approve" button is active for the Ward Official.
+   - Click "Approve", then click "Publish Notice".
+4. Switch to public Citizen Feed (or log back in as Citizen):
+   - Notice appears instantly on citizen dashboards and ward broadcasts with verified official badge!
+
+================================================================================
