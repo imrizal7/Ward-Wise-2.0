@@ -166,12 +166,13 @@ npm run build --prefix frontend
 WardWise 2.0 was developed for Nepal's digital governance transformation by:
 
 | Team Member | GitHub Profile |
-|---|---|---|
-| **Sudarshan Rijal** | [@imrizal7](https://github.com/imrizal7) |
-| **Sushant Roy Yadav** | [@sushantroy404](https://github.com/sushantroy404) |
-| **Sakshyam Timsina** | [@sakshyam-hola](https://github.com/sakshyam-hola) |
+| :--- | :--- |
+| Sudarshan Rijal | [@imrizal7](https://github.com/imrizal7) |
+| Sushant Roy Yadav | [@sushantroy404](https://github.com/sushantroy404) |
+| Sakshyam Timsina | [@sakshyam-hola](https://github.com/sakshyam-hola) |
 
 ### 🏛️ Project Heritage
+Both WardWise and WardWise 2.0 are made by us with WardWise 2.0 having extra features than that of WardWise. Both projects were made during *Agents of Change: Buildathon* organized by **Google Developer Group Kathmandu.**
 Updated from the original [WardWise project](https://github.com/sakshyam-hola/WardWise-).
 
 ---
