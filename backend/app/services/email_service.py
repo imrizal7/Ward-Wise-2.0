@@ -183,6 +183,14 @@ class EmailService:
                 self._record_audit_event(to_email, subject, email_type, "delivered_smtp")
                 return True
 
+        # 3. Development / Demo Console Capture (when DEV_EMAIL_CAPTURE is enabled)
+        if settings.DEV_EMAIL_CAPTURE and settings.ENVIRONMENT != "production":
+            if test_otp:
+                logger.info(f"📧 [DEV EMAIL CAPTURE] Recipient: {to_email} | 8-Digit Verification Code: {test_otp}")
+            if not delivered:
+                self._record_audit_event(to_email, subject, email_type, "delivered_dev_capture")
+                return True
+
         # In production or standard runtime, fail safely if no provider accepted the email
         self._record_audit_event(to_email, subject, email_type, "failed")
         logger.error(f"Email delivery could not be completed for {to_email}. No available provider accepted the message.")
